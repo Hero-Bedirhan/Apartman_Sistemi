@@ -1,34 +1,32 @@
 <?php 
-$pageTitle = 'Talep #' . $ticket->id;
+$pageTitle = 'Talep #' . ($ticket['id'] ?? '');
 ob_start(); 
 
 $statusBadge = [
-    'new' => 'bg-primary',
-    'assigned' => 'bg-info',
-    'in_progress' => 'bg-warning',
-    'waiting' => 'bg-secondary',
-    'resolved' => 'bg-success',
-    'closed' => 'bg-dark'
+    'beklemede' => 'bg-primary',
+    'inceleniyor' => 'bg-info',
+    'devam ediyor' => 'bg-warning',
+    'tamamlandı' => 'bg-success',
+    'iptal' => 'bg-dark'
 ];
 $statusLabel = [
-    'new' => 'Yeni',
-    'assigned' => 'Atandı',
-    'in_progress' => 'İşlemde',
-    'waiting' => 'Bekliyor',
-    'resolved' => 'Çözüldü',
-    'closed' => 'Kapatıldı'
+    'beklemede' => 'Beklemede',
+    'inceleniyor' => 'İnceleniyor',
+    'devam ediyor' => 'Devam Ediyor',
+    'tamamlandı' => 'Tamamlandı',
+    'iptal' => 'İptal'
 ];
 $priorityBadge = [
-    'low' => 'bg-secondary',
-    'medium' => 'bg-info',
-    'high' => 'bg-warning',
-    'urgent' => 'bg-danger'
+    'düşük' => 'bg-secondary',
+    'normal' => 'bg-info',
+    'yüksek' => 'bg-warning',
+    'acil' => 'bg-danger'
 ];
 $priorityLabel = [
-    'low' => 'Düşük',
-    'medium' => 'Orta',
-    'high' => 'Yüksek',
-    'urgent' => 'Acil'
+    'düşük' => 'Düşük',
+    'normal' => 'Normal',
+    'yüksek' => 'Yüksek',
+    'acil' => 'Acil'
 ];
 ?>
 
@@ -47,17 +45,17 @@ $priorityLabel = [
             <div class="card-header d-flex justify-content-between align-items-center">
                 <div>
                     <h5 class="mb-0">
-                        #<?= $ticket->id ?> - <?= htmlspecialchars($ticket->subject) ?>
+                        #<?= $ticket['id'] ?? '' ?> - <?= htmlspecialchars($ticket['subject'] ?? '') ?>
                     </h5>
                 </div>
                 <div>
-                    <span class="badge <?= $statusBadge[$ticket->status] ?> me-1"><?= $statusLabel[$ticket->status] ?></span>
-                    <span class="badge <?= $priorityBadge[$ticket->priority] ?>"><?= $priorityLabel[$ticket->priority] ?></span>
+                    <span class="badge <?= $statusBadge[$ticket['status'] ?? ''] ?? 'bg-secondary' ?> me-1"><?= $statusLabel[$ticket['status'] ?? ''] ?? 'Bilinmiyor' ?></span>
+                    <span class="badge <?= $priorityBadge[$ticket['priority'] ?? ''] ?? 'bg-secondary' ?>"><?= $priorityLabel[$ticket['priority'] ?? ''] ?? 'Normal' ?></span>
                 </div>
             </div>
             <div class="card-body">
                 <div class="mb-4">
-                    <p class="mb-0"><?= nl2br(htmlspecialchars($ticket->description)) ?></p>
+                    <p class="mb-0"><?= nl2br(htmlspecialchars($ticket['description'] ?? '')) ?></p>
                 </div>
                 
                 <?php if (!empty($attachments)): ?>
@@ -66,8 +64,8 @@ $priorityLabel = [
                     <div class="row g-2">
                         <?php foreach ($attachments as $att): ?>
                         <div class="col-auto">
-                            <a href="/uploads/tickets/<?= $att->file_path ?>" target="_blank" class="btn btn-outline-secondary btn-sm">
-                                <i class="fas fa-file me-1"></i><?= htmlspecialchars($att->original_name ?? 'Dosya') ?>
+                            <a href="/<?= htmlspecialchars($att['file_path'] ?? '') ?>" target="_blank" class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-file me-1"></i><?= htmlspecialchars($att['file_name'] ?? 'Dosya') ?>
                             </a>
                         </div>
                         <?php endforeach; ?>
@@ -79,19 +77,22 @@ $priorityLabel = [
                 
                 <div class="row text-muted small">
                     <div class="col-md-6">
-                        <p class="mb-1"><strong>Sakin:</strong> <?= htmlspecialchars($ticket->resident_name ?? '-') ?></p>
-                        <p class="mb-1"><strong>Telefon:</strong> <?= htmlspecialchars($ticket->resident_phone ?? '-') ?></p>
-                        <p class="mb-1"><strong>Konum:</strong> <?= htmlspecialchars($ticket->block_name ?? '-') ?> / Daire <?= htmlspecialchars($ticket->apartment_number ?? '-') ?></p>
+                        <p class="mb-1"><strong>Sakin:</strong> <?= htmlspecialchars($ticket['resident_name'] ?? '-') ?></p>
+                        <p class="mb-1"><strong>Telefon:</strong> <?= htmlspecialchars($ticket['resident_phone'] ?? '-') ?></p>
+                        <p class="mb-1"><strong>Konum:</strong> <?= htmlspecialchars($ticket['block_name'] ?? '-') ?> / Daire <?= htmlspecialchars($ticket['apartment_number'] ?? '-') ?></p>
                     </div>
                     <div class="col-md-6">
-                        <p class="mb-1"><strong>Kategori:</strong> <?= htmlspecialchars($ticket->category_name ?? '-') ?></p>
-                        <p class="mb-1"><strong>Oluşturulma:</strong> <?= date('d.m.Y H:i', strtotime($ticket->created_at)) ?></p>
-                        <?php if ($ticket->sla_deadline): ?>
+                        <p class="mb-1"><strong>Kategori:</strong> <?= htmlspecialchars($ticket['category_name'] ?? '-') ?></p>
+                        <p class="mb-1"><strong>Oluşturulma:</strong> <?= isset($ticket['created_at']) ? date('d.m.Y H:i', strtotime($ticket['created_at'])) : '-' ?></p>
+                        <?php if (isset($ticket['sla_remaining_hours'])): ?>
                         <p class="mb-1">
                             <strong>SLA:</strong> 
-                            <?= date('d.m.Y H:i', strtotime($ticket->sla_deadline)) ?>
-                            <?php if (strtotime($ticket->sla_deadline) < time() && !in_array($ticket->status, ['resolved', 'closed'])): ?>
+                            <?php if ($ticket['sla_remaining_hours'] < 0): ?>
                             <span class="badge bg-danger">Aşıldı!</span>
+                            <?php elseif ($ticket['sla_remaining_hours'] < 4): ?>
+                            <span class="badge bg-warning"><?= number_format($ticket['sla_remaining_hours'], 1) ?> saat</span>
+                            <?php else: ?>
+                            <span class="badge bg-success"><?= number_format($ticket['sla_remaining_hours'], 0) ?> saat</span>
                             <?php endif; ?>
                         </p>
                         <?php endif; ?>
@@ -116,23 +117,23 @@ $priorityLabel = [
                     <div class="list-group-item">
                         <div class="d-flex w-100 justify-content-between">
                             <div>
-                                <?php if ($action->action_type == 'status_change'): ?>
+                                <?php if (($action['action_type'] ?? '') == 'status_changed'): ?>
                                 <i class="fas fa-exchange-alt text-primary me-2"></i>
-                                <?php elseif ($action->action_type == 'comment'): ?>
+                                <?php elseif (($action['action_type'] ?? '') == 'comment'): ?>
                                 <i class="fas fa-comment text-info me-2"></i>
-                                <?php elseif ($action->action_type == 'assigned'): ?>
+                                <?php elseif (($action['action_type'] ?? '') == 'assigned'): ?>
                                 <i class="fas fa-user-check text-success me-2"></i>
                                 <?php else: ?>
                                 <i class="fas fa-edit text-secondary me-2"></i>
                                 <?php endif; ?>
-                                <strong><?= htmlspecialchars($action->user_name ?? 'Sistem') ?></strong>
-                                <?php if ($action->action_type == 'comment'): ?>
-                                <p class="mb-0 mt-2 ms-4 p-2 bg-light rounded"><?= nl2br(htmlspecialchars($action->comment ?? '')) ?></p>
+                                <strong><?= htmlspecialchars($action['user_name'] ?? 'Sistem') ?></strong>
+                                <?php if (($action['action_type'] ?? '') == 'comment'): ?>
+                                <p class="mb-0 mt-2 ms-4 p-2 bg-light rounded"><?= nl2br(htmlspecialchars($action['description'] ?? '')) ?></p>
                                 <?php else: ?>
-                                - <?= htmlspecialchars($action->action_details ?? $action->action_type) ?>
+                                - <?= htmlspecialchars($action['description'] ?? $action['action_type'] ?? '') ?>
                                 <?php endif; ?>
                             </div>
-                            <small class="text-muted"><?= date('d.m.Y H:i', strtotime($action->created_at)) ?></small>
+                            <small class="text-muted"><?= isset($action['created_at']) ? date('d.m.Y H:i', strtotime($action['created_at'])) : '' ?></small>
                         </div>
                     </div>
                     <?php endforeach; ?>
@@ -147,8 +148,8 @@ $priorityLabel = [
                 <i class="fas fa-comment me-2"></i>Yorum Ekle
             </div>
             <div class="card-body">
-                <form method="POST" action="/staff/tickets/<?= $ticket->id ?>/comment">
-                    <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
+                <form method="POST" action="/staff/tickets/<?= $ticket['id'] ?? '' ?>/comment">
+                    <input type="hidden" name="csrf_token" value="<?= $csrf_token ?? '' ?>">
                     <div class="mb-3">
                         <textarea class="form-control" name="comment" rows="3" required placeholder="Yorumunuzu yazın..."></textarea>
                     </div>
@@ -174,15 +175,16 @@ $priorityLabel = [
                 <i class="fas fa-edit me-2"></i>Durumu Güncelle
             </div>
             <div class="card-body">
-                <form method="POST" action="/staff/tickets/<?= $ticket->id ?>/status">
-                    <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
+                <form method="POST" action="/staff/tickets/<?= $ticket['id'] ?? '' ?>/status">
+                    <input type="hidden" name="csrf_token" value="<?= $csrf_token ?? '' ?>">
                     <div class="mb-3">
                         <label class="form-label">Yeni Durum</label>
                         <select class="form-select" name="status" required>
                             <option value="">Seçin</option>
-                            <option value="in_progress" <?= $ticket->status == 'in_progress' ? 'selected' : '' ?>>İşleme Al</option>
-                            <option value="waiting" <?= $ticket->status == 'waiting' ? 'selected' : '' ?>>Beklet</option>
-                            <option value="resolved" <?= $ticket->status == 'resolved' ? 'selected' : '' ?>>Çözüldü</option>
+                            <option value="beklemede" <?= ($ticket['status'] ?? '') == 'beklemede' ? 'selected' : '' ?>>Beklemede</option>
+                            <option value="inceleniyor" <?= ($ticket['status'] ?? '') == 'inceleniyor' ? 'selected' : '' ?>>İnceleniyor</option>
+                            <option value="devam ediyor" <?= ($ticket['status'] ?? '') == 'devam ediyor' ? 'selected' : '' ?>>Devam Ediyor</option>
+                            <option value="tamamlandı" <?= ($ticket['status'] ?? '') == 'tamamlandı' ? 'selected' : '' ?>>Tamamlandı</option>
                         </select>
                     </div>
                     <div class="mb-3">
@@ -196,74 +198,34 @@ $priorityLabel = [
             </div>
         </div>
         
-        <!-- Öncelik Güncelle -->
-        <div class="card mb-4">
-            <div class="card-header">
-                <i class="fas fa-flag me-2"></i>Öncelik Değiştir
-            </div>
-            <div class="card-body">
-                <form method="POST" action="/staff/tickets/<?= $ticket->id ?>/priority">
-                    <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
-                    <div class="mb-3">
-                        <div class="btn-group w-100" role="group">
-                            <input type="radio" class="btn-check" name="priority" value="low" id="prioLow" <?= $ticket->priority == 'low' ? 'checked' : '' ?>>
-                            <label class="btn btn-outline-secondary" for="prioLow">Düşük</label>
-                            
-                            <input type="radio" class="btn-check" name="priority" value="medium" id="prioMed" <?= $ticket->priority == 'medium' ? 'checked' : '' ?>>
-                            <label class="btn btn-outline-info" for="prioMed">Orta</label>
-                            
-                            <input type="radio" class="btn-check" name="priority" value="high" id="prioHigh" <?= $ticket->priority == 'high' ? 'checked' : '' ?>>
-                            <label class="btn btn-outline-warning" for="prioHigh">Yüksek</label>
-                            
-                            <input type="radio" class="btn-check" name="priority" value="urgent" id="prioUrg" <?= $ticket->priority == 'urgent' ? 'checked' : '' ?>>
-                            <label class="btn btn-outline-danger" for="prioUrg">Acil</label>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn btn-outline-primary w-100">
-                        <i class="fas fa-save me-1"></i>Kaydet
-                    </button>
-                </form>
-            </div>
-        </div>
-        
         <!-- SLA Bilgisi -->
         <div class="card mb-4">
             <div class="card-header">
                 <i class="fas fa-clock me-2"></i>SLA Bilgisi
             </div>
             <div class="card-body">
-                <?php if ($ticket->sla_deadline): ?>
-                    <?php 
-                    $slaTime = strtotime($ticket->sla_deadline);
-                    $now = time();
-                    $remaining = $slaTime - $now;
-                    $hours = $remaining / 3600;
-                    ?>
+                <?php if (isset($ticket['sla_remaining_hours'])): ?>
                     <div class="text-center">
-                        <?php if ($remaining < 0 && !in_array($ticket->status, ['resolved', 'closed'])): ?>
+                        <?php if ($ticket['sla_remaining_hours'] < 0): ?>
                         <h3 class="text-danger mb-1">
                             <i class="fas fa-exclamation-circle"></i>
                             SLA Aşıldı!
                         </h3>
-                        <p class="text-muted"><?= number_format(abs($hours), 1) ?> saat önce</p>
-                        <?php elseif (in_array($ticket->status, ['resolved', 'closed'])): ?>
+                        <p class="text-muted"><?= number_format(abs($ticket['sla_remaining_hours']), 1) ?> saat önce</p>
+                        <?php elseif (in_array($ticket['status'] ?? '', ['tamamlandı', 'iptal'])): ?>
                         <h3 class="text-success mb-1">
                             <i class="fas fa-check-circle"></i>
                             Tamamlandı
                         </h3>
                         <?php else: ?>
-                        <h3 class="<?= $hours < 4 ? 'text-warning' : 'text-success' ?> mb-1">
-                            <?= number_format($hours, 1) ?> saat
+                        <h3 class="<?= $ticket['sla_remaining_hours'] < 4 ? 'text-warning' : 'text-success' ?> mb-1">
+                            <?= number_format($ticket['sla_remaining_hours'], 1) ?> saat
                         </h3>
                         <p class="text-muted mb-0">kalan süre</p>
                         <?php endif; ?>
                     </div>
-                    <hr>
-                    <p class="small text-muted mb-0">
-                        <strong>Hedef:</strong> <?= date('d.m.Y H:i', $slaTime) ?>
-                    </p>
                 <?php else: ?>
-                <p class="text-muted mb-0">SLA tanımlı değil</p>
+                <p class="text-muted mb-0 text-center">SLA bilgisi mevcut değil</p>
                 <?php endif; ?>
             </div>
         </div>
@@ -275,23 +237,23 @@ $priorityLabel = [
             </div>
             <div class="card-body">
                 <p class="mb-2">
-                    <strong><?= htmlspecialchars($ticket->resident_name ?? '-') ?></strong>
+                    <strong><?= htmlspecialchars($ticket['resident_name'] ?? '-') ?></strong>
                 </p>
-                <?php if ($ticket->resident_phone): ?>
+                <?php if (!empty($ticket['resident_phone'])): ?>
                 <p class="mb-2">
                     <i class="fas fa-phone me-2 text-muted"></i>
-                    <a href="tel:<?= $ticket->resident_phone ?>"><?= htmlspecialchars($ticket->resident_phone) ?></a>
+                    <a href="tel:<?= $ticket['resident_phone'] ?>"><?= htmlspecialchars($ticket['resident_phone']) ?></a>
                 </p>
                 <?php endif; ?>
-                <?php if ($ticket->resident_email): ?>
+                <?php if (!empty($ticket['resident_email'])): ?>
                 <p class="mb-2">
                     <i class="fas fa-envelope me-2 text-muted"></i>
-                    <a href="mailto:<?= $ticket->resident_email ?>"><?= htmlspecialchars($ticket->resident_email) ?></a>
+                    <a href="mailto:<?= $ticket['resident_email'] ?>"><?= htmlspecialchars($ticket['resident_email']) ?></a>
                 </p>
                 <?php endif; ?>
                 <p class="mb-0">
                     <i class="fas fa-building me-2 text-muted"></i>
-                    <?= htmlspecialchars($ticket->block_name ?? '-') ?> / Daire <?= htmlspecialchars($ticket->apartment_number ?? '-') ?>
+                    <?= htmlspecialchars($ticket['block_name'] ?? '-') ?> / Daire <?= htmlspecialchars($ticket['apartment_number'] ?? '-') ?>
                 </p>
             </div>
         </div>

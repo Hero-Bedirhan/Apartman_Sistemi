@@ -167,6 +167,15 @@ abstract class Model {
         $data = $this->attributes;
         unset($data[static::$primaryKey]);
         
+        // Veri temizliği: boş stringler null'a, boolean'lar integera dönüş
+        foreach ($data as $key => $value) {
+            if ($value === '') {
+                $data[$key] = null;
+            } elseif (is_bool($value)) {
+                $data[$key] = $value ? 1 : 0;
+            }
+        }
+        
         $id = $this->db->insert(static::$table, $data);
         $this->attributes[static::$primaryKey] = $id;
         
@@ -177,6 +186,15 @@ abstract class Model {
         $data = $this->attributes;
         $id = $data[static::$primaryKey];
         unset($data[static::$primaryKey]);
+        
+        // Veri temizliği: boş stringler null'a, boolean'lar integera dönüş
+        foreach ($data as $key => $value) {
+            if ($value === '') {
+                $data[$key] = null;
+            } elseif (is_bool($value)) {
+                $data[$key] = $value ? 1 : 0;
+            }
+        }
         
         $affected = $this->db->update(static::$table, $data, static::$primaryKey . ' = ?', [$id]);
         

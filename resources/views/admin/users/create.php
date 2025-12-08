@@ -63,7 +63,7 @@ ob_start();
                                     <select class="form-select" id="blockSelect" onchange="loadApartments()">
                                         <option value="">Seçiniz...</option>
                                         <?php foreach ($blocks as $block): ?>
-                                        <option value="<?= $block->id ?>"><?= htmlspecialchars($block->block_name) ?></option>
+                                        <option value="<?= $block->id ?>"><?= htmlspecialchars($block->name ?? 'N/A') ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>

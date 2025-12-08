@@ -29,13 +29,26 @@ class ResidentController extends Controller {
      */
     public function dashboard(): void {
         $user = Auth::user();
+        
+        // Kullanıcı oturumu kontrolü
+        if (!$user) {
+            $this->redirectWith('/auth/login', 'error', 'Oturumunuz sonlanmış. Lütfen tekrar giriş yapın.');
+            return;
+        }
+        
         $occupancy = Occupancy::getCurrentByUser($user->id);
+        
+        // Occupancy bilgilerini user objesine ekle
+        if ($occupancy) {
+            $user->block_name = $occupancy['block_name'];
+            $user->apartment_number = $occupancy['apartment_number'] ?? null;
+        }
         
         // Kendi talepleri
         $myTickets = $user->getTickets(10);
         
-        // Ortak alan (public) talepleri
-        $publicTickets = Ticket::getFiltered(['is_public' => true], 10);
+        // Ortak alan talepleri (is_public alanı olmadığı için tüm talepleri göster)
+        $publicTickets = [];
         
         // Duyurular
         $blockId = $occupancy ? $occupancy['block_id'] : null;
@@ -53,13 +66,14 @@ class ResidentController extends Controller {
         ];
         
         foreach ($user->getTickets(100) as $t) {
-            if (in_array($t['status'], ['new', 'assigned', 'in_progress', 'pending'])) {
+            if (in_array($t['status'], ['beklemede', 'inceleniyor', 'devam ediyor'])) {
                 $stats['open']++;
-            } else {
+            } elseif ($t['status'] === 'tamamlandı') {
                 $stats['resolved']++;
             }
         }
         
+        $this->data['user'] = $user;
         $this->data['occupancy'] = $occupancy;
         $this->data['myTickets'] = $myTickets;
         $this->data['publicTickets'] = $publicTickets;
@@ -76,16 +90,30 @@ class ResidentController extends Controller {
      */
     public function myTickets(): void {
         $status = $this->input('status');
+        $search = $this->input('search');
+        $category_id = $this->input('category_id');
         
         $filters = ['user_id' => Auth::id()];
         if ($status) {
             $filters['status'] = $status;
         }
+        if ($category_id) {
+            $filters['category_id'] = $category_id;
+        }
+        if ($search) {
+            $filters['search'] = $search;
+        }
         
         $tickets = Ticket::getFiltered($filters, 50);
+        $categories = Category::getActiveCategories();
         
         $this->data['tickets'] = $tickets;
-        $this->data['selectedStatus'] = $status;
+        $this->data['categories'] = $categories;
+        $this->data['filters'] = [
+            'status' => $status,
+            'category_id' => $category_id,
+            'search' => $search
+        ];
         
         $this->view('resident.tickets.index', $this->data);
     }
@@ -115,6 +143,13 @@ class ResidentController extends Controller {
         $occupancy = Occupancy::getCurrentByUser(Auth::id());
         $category = Category::find($this->input('category_id'));
         
+        // Öncelik değerini al ve doğrula
+        $validPriorities = ['düşük', 'normal', 'yüksek', 'acil'];
+        $priority = $this->input('priority', $category ? $category->default_priority : 'normal');
+        if (!in_array($priority, $validPriorities)) {
+            $priority = 'normal';
+        }
+        
         // Talep oluştur
         $ticket = Ticket::create([
             'user_id' => Auth::id(),
@@ -122,10 +157,8 @@ class ResidentController extends Controller {
             'category_id' => $this->input('category_id'),
             'title' => trim($this->input('title')),
             'description' => trim($this->input('description')),
-            'priority' => $this->input('priority', $category ? $category->default_priority : 'medium'),
-            'status' => Ticket::STATUS_NEW,
-            'is_public' => $this->input('is_public', 0),
-            'location_detail' => trim($this->input('location_detail'))
+            'priority' => $priority,
+            'status' => Ticket::STATUS_BEKLEMEDE
         ]);
         
         // İlk aksiyonu ekle
@@ -168,11 +201,11 @@ class ResidentController extends Controller {
                 'new_ticket',
                 'Yeni Talep',
                 "Yeni bir talep oluşturuldu: {$ticket->title}",
-                ['ticket_id' => $ticket->id]
+                "/admin/tickets/{$ticket->id}"
             );
         }
         
-        $this->redirectWith('/resident/tickets', 'success', 'Talebiniz başarıyla oluşturuldu. Talep No: ' . $ticket->ticket_number);
+        $this->redirectWith('/resident/tickets', 'success', 'Talebiniz başarıyla gönderildi! En kısa sürede yanıt verilecektir.');
     }
     
     /**
@@ -185,8 +218,8 @@ class ResidentController extends Controller {
             $this->redirectWith('/resident/tickets', 'error', 'Talep bulunamadı.');
         }
         
-        // Sadece kendi taleplerini veya public talepleri görebilir
-        if ($ticket['user_id'] != Auth::id() && !$ticket['is_public']) {
+        // Sadece kendi taleplerini görebilir
+        if ($ticket['user_id'] != Auth::id()) {
             $this->redirectWith('/resident/tickets', 'error', 'Bu talebe erişim yetkiniz yok.');
         }
         
@@ -207,9 +240,7 @@ class ResidentController extends Controller {
         $this->data['actions'] = array_values($actions);
         $this->data['attachments'] = $attachments;
         $this->data['csrf_token'] = $this->generateCSRFToken();
-        $this->data['canRate'] = ($ticket['user_id'] == Auth::id() && 
-                                  $ticket['status'] === Ticket::STATUS_RESOLVED && 
-                                  !$ticket['satisfaction_score']);
+        $this->data['canRate'] = false; // Rating functionality not implemented in current schema
         
         $this->view('resident.tickets.detail', $this->data);
     }
@@ -229,9 +260,9 @@ class ResidentController extends Controller {
             $this->redirectWith('/resident/tickets', 'error', 'Bu talebe erişim yetkiniz yok.');
         }
         
-        // Sadece çözülmüş talepler puanlanabilir
-        if ($ticket->status !== Ticket::STATUS_RESOLVED) {
-            $this->redirectWith("/resident/tickets/{$id}", 'error', 'Sadece çözülmüş talepler puanlanabilir.');
+        // Sadece tamamlanmış talepler puanlanabilir
+        if ($ticket->status !== Ticket::STATUS_TAMAMLANDI) {
+            $this->redirectWith("/resident/tickets/{$id}", 'error', 'Sadece tamamlanmış talepler puanlanabilir.');
         }
         
         $score = (int) $this->input('score');
@@ -300,7 +331,8 @@ class ResidentController extends Controller {
      * Ortak alan talepleri
      */
     public function publicTickets(): void {
-        $tickets = Ticket::getFiltered(['is_public' => true], 50);
+        // is_public alanı olmadığı için tüm talepleri göster
+        $tickets = Ticket::getFiltered([], 50);
         
         $this->data['tickets'] = $tickets;
         

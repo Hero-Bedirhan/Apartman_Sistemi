@@ -183,16 +183,16 @@ ob_start();
                             <i class="fas <?= $typeIcon[$ann->type ?? 'info'] ?> me-3 mt-1"></i>
                             <div>
                                 <h6 class="mb-1">
-                                    <?php if ($ann->is_pinned): ?>
+                                    <?php if (!empty($ann->is_pinned)): ?>
                                     <i class="fas fa-thumbtack text-primary me-1"></i>
                                     <?php endif; ?>
-                                    <?= htmlspecialchars($ann->title) ?>
+                                    <?= htmlspecialchars($ann->title ?? 'Duyuru') ?>
                                 </h6>
                                 <p class="mb-1 small text-muted">
-                                    <?= htmlspecialchars(mb_substr($ann->content, 0, 100)) ?>
-                                    <?= mb_strlen($ann->content) > 100 ? '...' : '' ?>
+                                    <?= htmlspecialchars(mb_substr($ann->content ?? '', 0, 100)) ?>
+                                    <?= mb_strlen($ann->content ?? '') > 100 ? '...' : '' ?>
                                 </p>
-                                <small class="text-muted"><?= date('d.m.Y', strtotime($ann->publish_date ?? $ann->created_at)) ?></small>
+                                <small class="text-muted"><?= date('d.m.Y', strtotime($ann->publish_date ?? $ann->created_at ?? date('Y-m-d'))) ?></small>
                             </div>
                         </div>
                     </div>
@@ -257,5 +257,5 @@ ob_start();
 
 <?php 
 $content = ob_get_clean();
-require __DIR__ . '/../../layouts/app.php';
+require __DIR__ . '/../layouts/app.php';
 ?>

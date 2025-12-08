@@ -56,7 +56,7 @@ ob_start();
                         <select class="form-select" name="target_block_id">
                             <option value="">Blok Seçin</option>
                             <?php foreach ($blocks as $block): ?>
-                            <option value="<?= $block->id ?>"><?= htmlspecialchars($block->block_name) ?></option>
+                            <option value="<?= $block->id ?>"><?= htmlspecialchars($block->name ?? 'N/A') ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -123,10 +123,10 @@ ob_start();
                             <div class="flex-grow-1">
                                 <h6 class="mb-1">
                                     <i class="fas <?= $typeIcon[$ann->type ?? 'info'] ?> me-2"></i>
-                                    <?php if ($ann->is_pinned): ?>
+                                    <?php if (!empty($ann->is_pinned)): ?>
                                     <i class="fas fa-thumbtack text-primary me-1"></i>
                                     <?php endif; ?>
-                                    <?= htmlspecialchars($ann->title) ?>
+                                    <?= htmlspecialchars($ann->title ?? 'Duyuru') ?>
                                     <?php if ($isExpired): ?>
                                     <span class="badge bg-secondary ms-2">Süresi Dolmuş</span>
                                     <?php endif; ?>

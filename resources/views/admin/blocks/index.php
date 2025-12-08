@@ -56,12 +56,12 @@ ob_start();
                             <?php foreach ($blocks as $block): ?>
                             <tr>
                                 <td>
-                                    <strong><?= htmlspecialchars($block->block_name) ?></strong>
-                                    <?php if ($block->description): ?>
+                                    <strong><?= htmlspecialchars($block->name ?? 'N/A') ?></strong>
+                                    <?php if (!empty($block->description)): ?>
                                     <br><small class="text-muted"><?= htmlspecialchars($block->description) ?></small>
                                     <?php endif; ?>
                                 </td>
-                                <td><?= $block->total_floors ?></td>
+                                <td><?= $block->total_floors ?? '-' ?></td>
                                 <td><?= $block->stats['total_apartments'] ?? 0 ?></td>
                                 <td><?= $block->stats['total_residents'] ?? 0 ?></td>
                                 <td>
@@ -71,10 +71,10 @@ ob_start();
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php if ($block->is_active): ?>
+                                    <?php if (!empty($block->is_active)): ?>
                                     <span class="badge bg-success">Aktif</span>
                                     <?php else: ?>
-                                    <span class="badge bg-danger">Pasif</span>
+                                    <span class="badge bg-secondary">-</span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -98,7 +98,7 @@ ob_start();
                                             <div class="modal-body">
                                                 <div class="mb-3">
                                                     <label class="form-label">Blok Adı</label>
-                                                    <input type="text" class="form-control" name="block_name" value="<?= htmlspecialchars($block->block_name) ?>" required>
+                                                    <input type="text" class="form-control" name="block_name" value="<?= htmlspecialchars($block->name ?? '') ?>" required>
                                                 </div>
                                                 <div class="mb-3">
                                                     <label class="form-label">Toplam Kat</label>

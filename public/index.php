@@ -4,6 +4,10 @@
  * Ana Giriş Noktası
  */
 
+// UTF-8 Encoding
+header('Content-Type: text/html; charset=utf-8');
+ini_set('default_charset', 'UTF-8');
+
 // Hata raporlama
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
@@ -31,34 +35,16 @@ $router = new Router();
 
 // ==================== GENEL ROTALAR ====================
 $router->get('/', function() {
-    redirectToUserDashboard();
-});
-
-// Eğer hiç rota eşleşmezse de root'a yönlendir
-function redirectToUserDashboard() {
-    if (Auth::check()) {
-        switch (Auth::role()) {
-            case 'admin':
-                header('Location: /admin/dashboard');
-                break;
-            case 'staff':
-                header('Location: /staff/dashboard');
-                break;
-            case 'resident':
-                header('Location: /resident/dashboard');
-                break;
-            default:
-                header('Location: /login');
-        }
-    } else {
-        header('Location: /login');
-    }
+    // Her zaman login sayfasına yönlendir
+    header('Location: /login');
     exit;
-}
+});
 
 // ==================== AUTH ROTALARI ====================
 $router->get('/login', [AuthController::class, 'loginForm']);
 $router->post('/login', [AuthController::class, 'login']);
+$router->get('/register', [AuthController::class, 'registerForm']);
+$router->post('/register', [AuthController::class, 'register']);
 $router->get('/logout', [AuthController::class, 'logout']);
 $router->get('/profile', [AuthController::class, 'profile']);
 $router->post('/profile', [AuthController::class, 'updateProfile']);
@@ -120,10 +106,10 @@ $router->get('/staff/notifications', [StaffController::class, 'notifications']);
 $router->post('/staff/notifications/read', [StaffController::class, 'markNotificationsRead']);
 $router->get('/staff/stats', [StaffController::class, 'stats']);
 
-// ==================== SAKİN ROTALARI ====================
+// ==================== SAK\u0130N ROTALARI ====================
 $router->get('/resident/dashboard', [ResidentController::class, 'dashboard']);
-$router->get('/resident/tickets', [ResidentController::class, 'myTickets']);
 $router->get('/resident/tickets/create', [ResidentController::class, 'createTicket']);
+$router->get('/resident/tickets', [ResidentController::class, 'myTickets']);
 $router->post('/resident/tickets', [ResidentController::class, 'storeTicket']);
 $router->get('/resident/tickets/{id}', [ResidentController::class, 'ticketDetail']);
 $router->post('/resident/tickets/{id}/rate', [ResidentController::class, 'rateTicket']);
@@ -136,6 +122,7 @@ $router->post('/resident/notifications/read', [ResidentController::class, 'markN
 // ==================== API ROTALARI ====================
 $router->get('/api/notifications', [AuthController::class, 'getNotifications']);
 $router->post('/api/notifications/{id}/read', [AuthController::class, 'markNotificationRead']);
+$router->post('/api/notifications/mark-read', [AuthController::class, 'markNotificationRead']);
 $router->get('/api/search', [AuthController::class, 'search']);
 
 // Dispatch

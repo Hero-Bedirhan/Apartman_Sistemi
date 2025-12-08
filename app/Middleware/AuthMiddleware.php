@@ -37,7 +37,8 @@ class AuthMiddleware {
     public static function staff(): bool {
         self::handle();
         
-        if (!Auth::isStaff() && !Auth::isAdmin()) {
+        $role = Auth::role();
+        if ($role !== 'personel' && $role !== 'admin') {
             header('Location: /');
             exit;
         }

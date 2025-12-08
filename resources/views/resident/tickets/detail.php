@@ -1,29 +1,37 @@
 <?php 
-$pageTitle = 'Talep #' . $ticket->id;
+$pageTitle = 'Talep #' . ($ticket['id'] ?? $ticket->id);
 ob_start(); 
 
 $statusBadge = [
-    'new' => 'bg-primary',
-    'assigned' => 'bg-info',
-    'in_progress' => 'bg-warning',
-    'waiting' => 'bg-secondary',
-    'resolved' => 'bg-success',
-    'closed' => 'bg-dark'
+    'beklemede' => 'bg-primary',
+    'inceleniyor' => 'bg-info',
+    'devam ediyor' => 'bg-warning',
+    'tamamlandı' => 'bg-success',
+    'iptal' => 'bg-dark'
 ];
 $statusLabel = [
-    'new' => 'Yeni',
-    'assigned' => 'Atandı',
-    'in_progress' => 'İşleniyor',
-    'waiting' => 'Yanıt Bekleniyor',
-    'resolved' => 'Çözüldü',
-    'closed' => 'Kapatıldı'
+    'beklemede' => 'Beklemede',
+    'inceleniyor' => 'İnceleniyor',
+    'devam ediyor' => 'Devam Ediyor',
+    'tamamlandı' => 'Tamamlandı',
+    'iptal' => 'İptal'
 ];
 $priorityLabel = [
-    'low' => 'Normal',
-    'medium' => 'Orta',
-    'high' => 'Yüksek',
-    'urgent' => 'Acil'
+    'düşük' => 'Düşük',
+    'normal' => 'Normal',
+    'yüksek' => 'Yüksek',
+    'acil' => 'Acil'
 ];
+
+// Array veya object olabilir
+$ticketId = $ticket['id'] ?? $ticket->id;
+$ticketTitle = $ticket['title'] ?? $ticket->title;
+$ticketDescription = $ticket['description'] ?? $ticket->description;
+$ticketStatus = $ticket['status'] ?? $ticket->status;
+$ticketPriority = $ticket['priority'] ?? $ticket->priority;
+$ticketCreatedAt = $ticket['created_at'] ?? $ticket->created_at;
+$ticketCategoryName = $ticket['category_name'] ?? $ticket->category_name ?? '-';
+$ticketAssignedName = $ticket['assigned_name'] ?? $ticket->assigned_name ?? null;
 ?>
 
 <div class="row mb-3">
@@ -41,14 +49,14 @@ $priorityLabel = [
             <div class="card-header">
                 <div class="d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">
-                        #<?= $ticket->id ?> - <?= htmlspecialchars($ticket->subject) ?>
+                        #<?= $ticketId ?> - <?= htmlspecialchars($ticketTitle) ?>
                     </h5>
-                    <span class="badge <?= $statusBadge[$ticket->status] ?> fs-6"><?= $statusLabel[$ticket->status] ?></span>
+                    <span class="badge <?= $statusBadge[$ticketStatus] ?? 'bg-secondary' ?> fs-6"><?= $statusLabel[$ticketStatus] ?? 'Bilinmiyor' ?></span>
                 </div>
             </div>
             <div class="card-body">
                 <div class="mb-4">
-                    <p class="mb-0" style="white-space: pre-wrap;"><?= htmlspecialchars($ticket->description) ?></p>
+                    <p class="mb-0" style="white-space: pre-wrap;"><?= htmlspecialchars($ticketDescription) ?></p>
                 </div>
                 
                 <?php if (!empty($attachments)): ?>
@@ -76,13 +84,13 @@ $priorityLabel = [
                 
                 <div class="row text-muted small">
                     <div class="col-md-6">
-                        <p class="mb-1"><i class="fas fa-tag me-2"></i><strong>Kategori:</strong> <?= htmlspecialchars($ticket->category_name ?? '-') ?></p>
-                        <p class="mb-1"><i class="fas fa-flag me-2"></i><strong>Öncelik:</strong> <?= $priorityLabel[$ticket->priority] ?? $ticket->priority ?></p>
+                        <p class="mb-1"><i class="fas fa-tag me-2"></i><strong>Kategori:</strong> <?= htmlspecialchars($ticketCategoryName) ?></p>
+                        <p class="mb-1"><i class="fas fa-flag me-2"></i><strong>Öncelik:</strong> <?= $priorityLabel[$ticketPriority] ?? $ticketPriority ?></p>
                     </div>
                     <div class="col-md-6">
-                        <p class="mb-1"><i class="fas fa-calendar me-2"></i><strong>Oluşturulma:</strong> <?= date('d.m.Y H:i', strtotime($ticket->created_at)) ?></p>
-                        <?php if ($ticket->assigned_to_name): ?>
-                        <p class="mb-1"><i class="fas fa-user-check me-2"></i><strong>Atanan:</strong> <?= htmlspecialchars($ticket->assigned_to_name) ?></p>
+                        <p class="mb-1"><i class="fas fa-calendar me-2"></i><strong>Oluşturulma:</strong> <?= date('d.m.Y H:i', strtotime($ticketCreatedAt)) ?></p>
+                        <?php if ($ticketAssignedName): ?>
+                        <p class="mb-1"><i class="fas fa-user-check me-2"></i><strong>Atanan:</strong> <?= htmlspecialchars($ticketAssignedName) ?></p>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -134,13 +142,13 @@ $priorityLabel = [
         </div>
         
         <!-- Mesaj Gönder -->
-        <?php if (!in_array($ticket->status, ['closed'])): ?>
+        <?php if (!in_array($ticketStatus, ['iptal', 'tamamlandı'])): ?>
         <div class="card">
             <div class="card-header">
                 <i class="fas fa-reply me-2"></i>Mesaj Gönder
             </div>
             <div class="card-body">
-                <form method="POST" action="/resident/tickets/<?= $ticket->id ?>/comment">
+                <form method="POST" action="/resident/tickets/<?= $ticketId ?>/comment">
                     <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
                     <div class="mb-3">
                         <textarea class="form-control" name="comment" rows="3" required placeholder="Mesajınızı yazın..."></textarea>
@@ -165,13 +173,14 @@ $priorityLabel = [
                 <div class="timeline">
                     <?php
                     $steps = [
-                        'new' => ['icon' => 'fa-plus-circle', 'label' => 'Oluşturuldu'],
-                        'assigned' => ['icon' => 'fa-user-check', 'label' => 'Atandı'],
-                        'in_progress' => ['icon' => 'fa-spinner', 'label' => 'İşleniyor'],
-                        'resolved' => ['icon' => 'fa-check-circle', 'label' => 'Çözüldü'],
-                        'closed' => ['icon' => 'fa-lock', 'label' => 'Kapatıldı']
+                        'beklemede' => ['icon' => 'fa-plus-circle', 'label' => 'Oluşturuldu'],
+                        'inceleniyor' => ['icon' => 'fa-user-check', 'label' => 'İnceleniyor'],
+                        'devam ediyor' => ['icon' => 'fa-spinner', 'label' => 'Devam Ediyor'],
+                        'tamamlandı' => ['icon' => 'fa-check-circle', 'label' => 'Tamamlandı'],
+                        'iptal' => ['icon' => 'fa-times-circle', 'label' => 'İptal']
                     ];
-                    $currentIndex = array_search($ticket->status, array_keys($steps));
+                    $currentIndex = array_search($ticketStatus, array_keys($steps));
+                    if ($currentIndex === false) $currentIndex = 0;
                     $i = 0;
                     ?>
                     <?php foreach ($steps as $status => $info): ?>
@@ -192,73 +201,35 @@ $priorityLabel = [
             </div>
         </div>
         
-        <!-- Değerlendirme (Çözüldüyse) -->
-        <?php if ($ticket->status == 'resolved' && !$ticket->satisfaction_rating): ?>
-        <div class="card mb-4 border-warning">
-            <div class="card-header bg-warning text-dark">
-                <i class="fas fa-star me-2"></i>Talebinizi Değerlendirin
+        <!-- Talep Durumu -->
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-info-circle me-2"></i>Talep Bilgileri
             </div>
             <div class="card-body">
-                <form method="POST" action="/resident/tickets/<?= $ticket->id ?>/rate">
-                    <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
-                    <div class="mb-3 text-center">
-                        <div class="rating-stars">
-                            <?php for($i = 5; $i >= 1; $i--): ?>
-                            <input type="radio" name="rating" value="<?= $i ?>" id="star<?= $i ?>" required>
-                            <label for="star<?= $i ?>"><i class="fas fa-star"></i></label>
-                            <?php endfor; ?>
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <textarea class="form-control" name="feedback" rows="2" placeholder="Görüşleriniz (isteğe bağlı)"></textarea>
-                    </div>
-                    <button type="submit" class="btn btn-warning w-100">
-                        <i class="fas fa-paper-plane me-1"></i>Değerlendir
-                    </button>
-                </form>
+                <p class="mb-2"><strong>Durum:</strong> <span class="badge <?= $statusBadge[$ticketStatus] ?? 'bg-secondary' ?>"><?= $statusLabel[$ticketStatus] ?? 'Bilinmiyor' ?></span></p>
+                <p class="mb-2"><strong>Öncelik:</strong> <?= $priorityLabel[$ticketPriority] ?? $ticketPriority ?></p>
+                <p class="mb-0"><strong>Oluşturulma:</strong> <?= date('d.m.Y H:i', strtotime($ticketCreatedAt)) ?></p>
             </div>
         </div>
-        <?php elseif ($ticket->satisfaction_rating): ?>
-        <div class="card mb-4">
-            <div class="card-header">
-                <i class="fas fa-star me-2"></i>Değerlendirmeniz
-            </div>
-            <div class="card-body text-center">
-                <div class="text-warning mb-2">
-                    <?php for($i = 1; $i <= 5; $i++): ?>
-                    <i class="fas fa-star<?= $i <= $ticket->satisfaction_rating ? '' : ' text-muted' ?> fa-2x"></i>
-                    <?php endfor; ?>
-                </div>
-                <?php if ($ticket->satisfaction_comment): ?>
-                <p class="text-muted small mb-0">"<?= htmlspecialchars($ticket->satisfaction_comment) ?>"</p>
-                <?php endif; ?>
-            </div>
+        
+        <?php if ($ticketStatus == 'tamamlandı'): ?>
+        <div class="alert alert-success mt-3" role="alert">
+            <i class="fas fa-check-circle me-2"></i>Talebiniz tamamlandı!
         </div>
         <?php endif; ?>
         
-        <!-- Talebi Kapat -->
-        <?php if ($ticket->status == 'resolved'): ?>
-        <div class="card">
-            <div class="card-body">
-                <form method="POST" action="/resident/tickets/<?= $ticket->id ?>/close">
-                    <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
-                    <button type="submit" class="btn btn-success w-100">
-                        <i class="fas fa-check me-1"></i>Çözüldü, Talebi Kapat
-                    </button>
-                </form>
-                <hr>
-                <form method="POST" action="/resident/tickets/<?= $ticket->id ?>/reopen">
-                    <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
-                    <div class="mb-2">
-                        <textarea class="form-control form-control-sm" name="reason" rows="2" placeholder="Yeniden açma sebebi"></textarea>
-                    </div>
-                    <button type="submit" class="btn btn-outline-warning w-100 btn-sm">
-                        <i class="fas fa-undo me-1"></i>Sorun Çözülmedi
-                    </button>
-                </form>
-            </div>
+        <?php if ($ticketStatus == 'beklemede'): ?>
+        <div class="alert alert-info mt-3" role="alert">
+            <i class="fas fa-clock me-2"></i>Talebiniz inceleniyor...
         </div>
         <?php endif; ?>
+        
+        <div class="card mt-3">
+            <div class="card-body text-center">
+                <p class="text-muted mb-0"><small>Talebinizle ilgili güncellemeler size bildirilecektir.</small></p>
+            </div>
+        </div>
     </div>
 </div>
 

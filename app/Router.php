@@ -3,6 +3,9 @@
  * Router - Basit URL Yönlendirici
  */
 
+// UTF-8 Encoding
+header('Content-Type: text/html; charset=utf-8');
+
 class Router {
     private array $routes = [];
     private string $basePath = '';

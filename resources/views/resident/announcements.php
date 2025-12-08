@@ -15,24 +15,24 @@ ob_start();
 <div class="row">
     <?php foreach ($announcements as $announcement): ?>
     <div class="col-12 mb-4">
-        <div class="card <?= $announcement['is_important'] ? 'border-warning' : '' ?>">
-            <div class="card-header d-flex justify-content-between align-items-center <?= $announcement['is_important'] ? 'bg-warning bg-opacity-25' : '' ?>">
+        <div class="card <?= !empty($announcement['is_important']) ? 'border-warning' : '' ?>">
+            <div class="card-header d-flex justify-content-between align-items-center <?= !empty($announcement['is_important']) ? 'bg-warning bg-opacity-25' : '' ?>">
                 <div>
-                    <?php if ($announcement['is_important']): ?>
+                    <?php if (!empty($announcement['is_important'])): ?>
                     <span class="badge bg-warning text-dark me-2">
                         <i class="fas fa-star me-1"></i>Önemli
                     </span>
                     <?php endif; ?>
-                    <strong><?= htmlspecialchars($announcement['title']) ?></strong>
+                    <strong><?= htmlspecialchars($announcement['title'] ?? 'Duyuru') ?></strong>
                 </div>
                 <small class="text-muted">
                     <i class="fas fa-calendar me-1"></i>
-                    <?= date('d.m.Y H:i', strtotime($announcement['created_at'])) ?>
+                    <?= date('d.m.Y H:i', strtotime($announcement['created_at'] ?? date('Y-m-d H:i:s'))) ?>
                 </small>
             </div>
             <div class="card-body">
                 <div class="announcement-content">
-                    <?= nl2br(htmlspecialchars($announcement['content'])) ?>
+                    <?= nl2br(htmlspecialchars($announcement['content'] ?? '')) ?>
                 </div>
                 <?php if (!empty($announcement['attachments'])): ?>
                 <hr>

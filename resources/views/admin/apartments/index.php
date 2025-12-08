@@ -18,7 +18,7 @@ ob_start();
                         <select class="form-select" name="block_id" required>
                             <option value="">Seçin</option>
                             <?php foreach ($blocks as $block): ?>
-                            <option value="<?= $block->id ?>"><?= htmlspecialchars($block->block_name) ?></option>
+                            <option value="<?= $block->id ?>"><?= htmlspecialchars($block->name ?? 'N/A') ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -70,7 +70,7 @@ ob_start();
                         <select class="form-select" name="block_id" required>
                             <option value="">Seçin</option>
                             <?php foreach ($blocks as $block): ?>
-                            <option value="<?= $block->id ?>"><?= htmlspecialchars($block->block_name) ?></option>
+                            <option value="<?= $block->id ?>"><?= htmlspecialchars($block->name ?? 'N/A') ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -105,7 +105,7 @@ ob_start();
                         <option value="">Tüm Bloklar</option>
                         <?php foreach ($blocks as $block): ?>
                         <option value="<?= $block->id ?>" <?= ($filters['block_id'] ?? '') == $block->id ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($block->block_name) ?>
+                            <?= htmlspecialchars($block->name ?? 'N/A') ?>
                         </option>
                         <?php endforeach; ?>
                     </select>
@@ -129,17 +129,20 @@ ob_start();
                         <tbody>
                             <?php foreach ($apartments as $apt): ?>
                             <tr>
-                                <td><?= htmlspecialchars($apt->block_name) ?></td>
+                                <td><?= htmlspecialchars($apt->block_name ?? 'N/A') ?></td>
                                 <td>
-                                    <strong><?= htmlspecialchars($apt->apartment_number) ?></strong>
-                                    <?php if ($apt->is_common_area): ?>
+                                    <strong><?= htmlspecialchars($apt->apartment_number ?? 'N/A') ?></strong>
+                                    <?php if (!empty($apt->is_common_area)): ?>
                                     <span class="badge bg-info ms-1">Ortak</span>
                                     <?php endif; ?>
                                 </td>
-                                <td><?= $apt->floor_number ?></td>
-                                <td><?= $apt->square_meters ? number_format($apt->square_meters, 0) : '-' ?></td>
+                                <td><?= $apt->floor_number ?? ($apt->floor ?? 0) ?></td>
+                                <td><?php 
+                                    $sqm = $apt->square_meters ?? ($apt->area ?? null);
+                                    echo $sqm ? number_format($sqm, 0) : '-';
+                                ?></td>
                                 <td>
-                                    <?php if ($apt->residents): ?>
+                                    <?php if (!empty($apt->residents)): ?>
                                     <span class="badge bg-primary"><?= count(explode(',', $apt->residents)) ?></span>
                                     <small class="text-muted d-block" style="max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                         <?= htmlspecialchars($apt->residents) ?>
@@ -155,10 +158,13 @@ ob_start();
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php if ($apt->is_active): ?>
+                                    <?php 
+                                    $status = $apt->status ?? 'boş';
+                                    if ($status == 'dolu' || !empty($apt->is_active)): 
+                                    ?>
                                     <span class="badge bg-success">Aktif</span>
                                     <?php else: ?>
-                                    <span class="badge bg-danger">Pasif</span>
+                                    <span class="badge bg-secondary">Pasif</span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -185,7 +191,7 @@ ob_start();
                                                     <select class="form-select" name="block_id" required>
                                                         <?php foreach ($blocks as $block): ?>
                                                         <option value="<?= $block->id ?>" <?= $apt->block_id == $block->id ? 'selected' : '' ?>>
-                                                            <?= htmlspecialchars($block->block_name) ?>
+                                                            <?= htmlspecialchars($block->name ?? 'N/A') ?>
                                                         </option>
                                                         <?php endforeach; ?>
                                                     </select>
@@ -193,11 +199,11 @@ ob_start();
                                                 <div class="row mb-3">
                                                     <div class="col-6">
                                                         <label class="form-label">Daire No</label>
-                                                        <input type="text" class="form-control" name="apartment_number" value="<?= htmlspecialchars($apt->apartment_number) ?>" required>
+                                                        <input type="text" class="form-control" name="apartment_number" value="<?= htmlspecialchars($apt->apartment_number ?? '') ?>" required>
                                                     </div>
                                                     <div class="col-6">
                                                         <label class="form-label">Kat</label>
-                                                        <input type="number" class="form-control" name="floor_number" value="<?= $apt->floor_number ?>" required min="0">
+                                                        <input type="number" class="form-control" name="floor_number" value="<?= $apt->floor_number ?? ($apt->floor ?? 0) ?>" required min="0">
                                                     </div>
                                                 </div>
                                                 <div class="row mb-3">
@@ -207,22 +213,22 @@ ob_start();
                                                     </div>
                                                     <div class="col-6">
                                                         <label class="form-label">m²</label>
-                                                        <input type="number" class="form-control" name="square_meters" step="0.01" value="<?= $apt->square_meters ?? '' ?>">
+                                                        <input type="number" class="form-control" name="square_meters" step="0.01" value="<?= $apt->square_meters ?? ($apt->area ?? '') ?>">
                                                     </div>
                                                 </div>
                                                 <div class="row mb-3">
                                                     <div class="col-6">
                                                         <label class="form-label">Durum</label>
                                                         <select class="form-select" name="is_active">
-                                                            <option value="1" <?= $apt->is_active ? 'selected' : '' ?>>Aktif</option>
-                                                            <option value="0" <?= !$apt->is_active ? 'selected' : '' ?>>Pasif</option>
+                                                            <option value="1" <?= !empty($apt->is_active) ? 'selected' : '' ?>>Aktif</option>
+                                                            <option value="0" <?= empty($apt->is_active) ? 'selected' : '' ?>>Pasif</option>
                                                         </select>
                                                     </div>
                                                     <div class="col-6">
                                                         <label class="form-label">Tip</label>
                                                         <select class="form-select" name="is_common_area">
-                                                            <option value="0" <?= !$apt->is_common_area ? 'selected' : '' ?>>Normal Daire</option>
-                                                            <option value="1" <?= $apt->is_common_area ? 'selected' : '' ?>>Ortak Alan</option>
+                                                            <option value="0" <?= empty($apt->is_common_area) ? 'selected' : '' ?>>Normal Daire</option>
+                                                            <option value="1" <?= !empty($apt->is_common_area) ? 'selected' : '' ?>>Ortak Alan</option>
                                                         </select>
                                                     </div>
                                                 </div>

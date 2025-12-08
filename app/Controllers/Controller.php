@@ -109,7 +109,8 @@ abstract class Controller {
      */
     protected function requireStaffOrAdmin(): void {
         $this->requireAuth();
-        if (!Auth::isAdmin() && !Auth::isStaff()) {
+        $role = Auth::role();
+        if ($role !== 'admin' && $role !== 'personel') {
             $this->redirectWith('/', 'error', 'Bu sayfaya erişim yetkiniz bulunmamaktadır.');
         }
     }

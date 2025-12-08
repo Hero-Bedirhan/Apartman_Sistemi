@@ -142,7 +142,7 @@ ob_start();
 <?php endif; ?>
 <?php endif; ?>
 
-<?php
+<?php 
 $content = ob_get_clean();
 require __DIR__ . '/../../layouts/app.php';
 ?>

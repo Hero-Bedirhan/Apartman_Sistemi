@@ -6,8 +6,171 @@
 
 require_once __DIR__ . '/Controller.php';
 require_once __DIR__ . '/../Models/User.php';
+require_once __DIR__ . '/../Models/Occupancy.php';
+require_once __DIR__ . '/../Models/Block.php';
+require_once __DIR__ . '/../Models/Apartment.php';
 
 class AuthController extends Controller {
+    
+    /**
+     * Kayıt ol sayfası
+     */
+    public function registerForm(): void {
+        if (Auth::check()) {
+            $this->redirectToDashboard();
+        }
+        
+        $this->data['csrf_token'] = $this->generateCSRFToken();
+        $this->data['errors'] = [];
+        $this->data['old'] = [];
+        $this->view('auth.register', $this->data);
+    }
+    
+    /**
+     * Kayıt işlemi
+     */
+    public function register(): void {
+        if (!$this->validateCSRFToken()) {
+            $this->redirectWith('/register', 'error', 'Geçersiz istek. Lütfen tekrar deneyin.');
+        }
+        
+        $errors = [];
+        $old = [];
+        
+        // Form verilerini al
+        $fullName = trim($this->input('full_name', ''));
+        $email = trim($this->input('email', ''));
+        $phone = trim($this->input('phone', ''));
+        $password = $this->input('password', '');
+        $passwordConfirm = $this->input('password_confirm', '');
+        $role = $this->input('role', '');
+        $terms = $this->input('terms');
+        
+        // Eski değerleri sakla (view dosyasındaki anahtar isimleriyle uyumlu)
+        $old = [
+            'full_name' => $fullName,
+            'email' => $email,
+            'phone' => $phone,
+            'role' => $role
+        ];
+        
+        // Validasyon
+        if (empty($fullName)) {
+            $errors['full_name'] = 'Ad ve soyad zorunludur.';
+        } elseif (strlen($fullName) < 3) {
+            $errors['full_name'] = 'Ad ve soyad en az 3 karakter olmalıdır.';
+        }
+        
+        if (empty($email)) {
+            $errors['email'] = 'E-posta zorunludur.';
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Geçerli bir e-posta adresi giriniz.';
+        } elseif (User::first('email', $email)) {
+            $errors['email'] = 'Bu e-posta adresi zaten kayıtlı.';
+        }
+        
+        if (empty($phone)) {
+            $errors['phone'] = 'Telefon numarası zorunludur.';
+        }
+        
+        if (empty($role)) {
+            $errors['role'] = 'Rol seçimi zorunludur.';
+        }
+        
+        if (empty($password)) {
+            $errors['password'] = 'Şifre zorunludur.';
+        } elseif (strlen($password) < 8) {
+            $errors['password'] = 'Şifre en az 8 karakter olmalıdır.';
+        } elseif (!preg_match('/[A-Z]/', $password)) {
+            $errors['password'] = 'Şifre en az 1 büyük harf içermelidir.';
+        } elseif (!preg_match('/[a-z]/', $password)) {
+            $errors['password'] = 'Şifre en az 1 küçük harf içermelidir.';
+        } elseif (!preg_match('/[0-9]/', $password)) {
+            $errors['password'] = 'Şifre en az 1 rakam içermelidir.';
+        }
+        
+        if ($password !== $passwordConfirm) {
+            $errors['password_confirm'] = 'Şifreler eşleşmiyor.';
+        }
+        
+        if (empty($terms)) {
+            $errors['terms'] = 'Hizmet şartlarını kabul etmelisiniz.';
+        }
+        
+        // Sakin için ek validasyon
+        if ($role === 'resident') {
+            $occupancyType = $this->input('occupancy_type', '');
+            $blockId = $this->input('block_id', '');
+            $apartmentNumber = $this->input('apartment_number', '');
+            
+            $old['occupancy_type'] = $occupancyType;
+            $old['block_id'] = $blockId;
+            $old['apartment_number'] = $apartmentNumber;
+            
+            if (empty($occupancyType)) {
+                $errors['occupancy_type'] = 'Oturma durumu seçimi zorunludur.';
+            }
+            
+            if (empty($blockId)) {
+                $errors['block_id'] = 'Blok numarası zorunludur.';
+            }
+            
+            if (empty($apartmentNumber)) {
+                $errors['apartment_number'] = 'Daire numarası zorunludur.';
+            }
+        }
+        
+        // Hata varsa formu geri göster
+        if (!empty($errors)) {
+            $this->data['csrf_token'] = $this->generateCSRFToken();
+            $this->data['errors'] = $errors;
+            $this->data['old'] = $old;
+            $this->view('auth.register', $this->data);
+            return;
+        }
+        
+        // Yeni kullanıcı oluştur
+        $user = new User();
+        $user->full_name = $fullName;
+        $user->email = $email;
+        $user->phone = $phone;
+        $user->password = User::hashPassword($password);
+        $user->role = $role;
+        $user->is_active = true; // Otomatik aktif
+        
+        if ($user->save()) {
+            // Sakin için oturma bilgilerini kaydet
+            if ($role === 'resident') {
+                $occupancy = new Occupancy();
+                $occupancy->user_id = $user->id;
+                $occupancy->type = $this->input('occupancy_type', '');
+                $occupancy->start_date = date('Y-m-d');
+                $occupancy->is_current = true; // Aktif oturum
+                
+                // Blok ve daire bilgilerini al
+                $block = Block::first('number', $blockId);
+                if ($block) {
+                    $occupancy->block_id = $block->id;
+                    
+                    // Daire bilgisini al
+                    $apartments = Apartment::whereMultiple([
+                        'block_id' => $block->id,
+                        'number' => $apartmentNumber
+                    ]);
+                    if (!empty($apartments)) {
+                        $occupancy->apartment_id = $apartments[0]->id;
+                    }
+                }
+                
+                $occupancy->save();
+            }
+            
+            $this->redirectWith('/login', 'success', 
+                'Kayıt başarılı! Şimdi giriş yapabilirsiniz.');
+        } else {
+            $this->redirectWith('/register', 'error', 'Kayıt sırasında bir hata oluştu. Lütfen tekrar deneyin.');
+        }
+    }
     
     /**
      * Login sayfası
@@ -59,7 +222,7 @@ class AuthController extends Controller {
             case User::ROLE_ADMIN:
                 $this->redirect('/admin/dashboard');
                 break;
-            case User::ROLE_STAFF:
+            case 'personel':
                 $this->redirect('/staff/dashboard');
                 break;
             case User::ROLE_RESIDENT:
@@ -148,9 +311,20 @@ class AuthController extends Controller {
     /**
      * Bildirimi okundu işaretle (API)
      */
-    public function markNotificationRead(int $id): void {
+    public function markNotificationRead(int $id = null): void {
         if (!Auth::check()) {
             $this->json(['success' => false, 'message' => 'Unauthorized'], 401);
+            return;
+        }
+        
+        // POST body'den notification_id al veya URL parametreden al
+        if ($id === null) {
+            $data = json_decode(file_get_contents('php://input'), true);
+            $id = $data['notification_id'] ?? null;
+        }
+        
+        if (!$id) {
+            $this->json(['success' => false, 'message' => 'Notification ID required'], 400);
             return;
         }
         
@@ -181,7 +355,7 @@ class AuthController extends Controller {
         $role = Auth::role();
         
         // Talep araması
-        if ($role === 'admin' || $role === 'staff') {
+        if ($role === 'admin' || $role === 'personel') {
             $sql = "SELECT id, ticket_number, title 
                     FROM tickets 
                     WHERE title LIKE ? OR ticket_number LIKE ? 
@@ -199,7 +373,7 @@ class AuthController extends Controller {
         
         // Kullanıcı araması (sadece admin)
         if ($role === 'admin') {
-            $sql = "SELECT id, full_name, email FROM users WHERE full_name LIKE ? OR email LIKE ? LIMIT 5";
+            $sql = "SELECT id, name as full_name, email FROM users WHERE name LIKE ? OR email LIKE ? LIMIT 5";
             $users = Model::rawQuery($sql, [$search, $search]);
             
             foreach ($users as $user) {

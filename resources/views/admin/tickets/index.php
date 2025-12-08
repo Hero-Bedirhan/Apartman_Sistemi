@@ -52,7 +52,7 @@ ob_start();
                 <select name="block_id" class="form-select form-select-sm">
                     <option value="">Tümü</option>
                     <?php foreach ($blocks as $block): ?>
-                    <option value="<?= $block->id ?>" <?= ($filters['block_id'] ?? '') == $block->id ? 'selected' : '' ?>><?= htmlspecialchars($block->block_name) ?></option>
+                    <option value="<?= $block->id ?>" <?= ($filters['block_id'] ?? '') == $block->id ? 'selected' : '' ?>><?= htmlspecialchars($block->name ?? 'N/A') ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -118,7 +118,7 @@ ob_start();
                             </span>
                             <?= htmlspecialchars($ticket['category_name']) ?>
                         </td>
-                        <td><?= htmlspecialchars(($ticket['block_name'] ?? '-') . ($ticket['door_number'] ? '/' . $ticket['door_number'] : '')) ?></td>
+                        <td><?= htmlspecialchars(($ticket['block_name'] ?? '-') . ($ticket['apartment_number'] ? ' / ' . $ticket['apartment_number'] : '')) ?></td>
                         <td><span class="badge priority-<?= $ticket['priority'] ?>"><?= ucfirst($ticket['priority']) ?></span></td>
                         <td><span class="badge status-<?= $ticket['status'] ?>"><?= ucfirst(str_replace('_', ' ', $ticket['status'])) ?></span></td>
                         <td><?= $ticket['assigned_name'] ? htmlspecialchars($ticket['assigned_name']) : '<span class="text-danger">Atanmadı</span>' ?></td>

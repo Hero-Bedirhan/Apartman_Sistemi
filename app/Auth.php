@@ -16,7 +16,7 @@ class Auth {
     public static function attempt(string $email, string $password): bool {
         $user = User::findByEmail($email);
         
-        if (!$user || !$user->is_active) {
+        if (!$user || $user->status !== 'aktif') {
             return false;
         }
         
@@ -32,9 +32,16 @@ class Auth {
      * Kullanıcıyı oturum açtır
      */
     public static function login(User $user): void {
+        Session::start();
         Session::regenerate();
-        Session::set('user_id', $user->id);
-        Session::set('user_role', $user->role);
+        Session::set('user_id', (int)$user->id);
+        Session::set('user_role', (string)$user->role);
+        
+        // Session'ı hemen kaydet
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+            session_start();
+        }
         
         $user->updateLastLogin();
         self::$user = $user;
@@ -95,7 +102,7 @@ class Auth {
      * Personel mi?
      */
     public static function isStaff(): bool {
-        return self::role() === User::ROLE_STAFF;
+        return self::role() === 'personel';
     }
     
     /**

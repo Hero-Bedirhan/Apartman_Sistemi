@@ -1,252 +1,134 @@
--- Site İstek Şikayet Yönetim Sistemi
--- Veritabanı Oluşturma ve Tablo Yapıları
+-- Apartman Yönetim Sistemi - Veritabanı Oluşturma
+-- Karakter seti: UTF-8 (utf8mb4)
+-- Tüm tablolar UTF-8 Türkçe karakter desteği ile oluşturulacak
 
--- Veritabanı oluştur
-CREATE DATABASE IF NOT EXISTS apartman_sistemi 
-CHARACTER SET utf8mb4 
-COLLATE utf8mb4_unicode_ci;
-
-USE apartman_sistemi;
-
--- ============================================
--- A. YAPISAL TABLOLAR (Lokasyon & Kullanıcı)
--- ============================================
-
--- Bloklar Tablosu
+-- Bloklar tablosu
 CREATE TABLE IF NOT EXISTS blocks (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    block_name VARCHAR(50) NOT NULL,
-    total_floors INT UNSIGNED NOT NULL DEFAULT 1,
-    description TEXT NULL,
-    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL COMMENT 'Blok adı (A, B, C vb.)',
+    description TEXT COMMENT 'Blok açıklaması',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_block_name (block_name),
-    INDEX idx_is_active (is_active)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Apartman blokları';
 
--- Daireler Tablosu
+-- Daireler tablosu
 CREATE TABLE IF NOT EXISTS apartments (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    block_id INT UNSIGNED NOT NULL,
-    floor_number INT NOT NULL,
-    door_number VARCHAR(20) NOT NULL,
-    type ENUM('1+0', '1+1', '2+1', '3+1', '4+1', 'Dükkan', 'Ofis', 'Diğer') DEFAULT '2+1',
-    square_meters DECIMAL(6,2) NULL,
-    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    block_id INT NOT NULL COMMENT 'Bağlı olduğu blok',
+    apartment_number VARCHAR(20) NOT NULL COMMENT 'Daire numarası',
+    floor INT NOT NULL COMMENT 'Kat numarası',
+    type VARCHAR(50) COMMENT 'Daire tipi (2+1, 3+1 vb.)',
+    area DECIMAL(10,2) COMMENT 'Daire alanı (m²)',
+    status ENUM('boş', 'dolu', 'tadilatda') DEFAULT 'boş' COMMENT 'Daire durumu',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (block_id) REFERENCES blocks(id) ON DELETE CASCADE,
-    INDEX idx_block_id (block_id),
-    INDEX idx_floor_door (floor_number, door_number),
-    UNIQUE KEY unique_apartment (block_id, floor_number, door_number)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    UNIQUE KEY unique_apartment (block_id, apartment_number)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Daireler';
 
--- Kullanıcılar Tablosu
+-- Kullanıcılar tablosu
 CREATE TABLE IF NOT EXISTS users (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    full_name VARCHAR(100) NOT NULL,
-    email VARCHAR(150) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    phone VARCHAR(20) NULL,
-    role ENUM('admin', 'staff', 'resident') NOT NULL DEFAULT 'resident',
-    profile_image VARCHAR(255) NULL,
-    is_active TINYINT(1) NOT NULL DEFAULT 1,
-    email_verified_at TIMESTAMP NULL,
-    last_login_at TIMESTAMP NULL,
-    remember_token VARCHAR(100) NULL,
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL COMMENT 'Ad Soyad',
+    email VARCHAR(100) NOT NULL UNIQUE COMMENT 'E-posta adresi',
+    password VARCHAR(255) NOT NULL COMMENT 'Şifre (hash)',
+    phone VARCHAR(20) COMMENT 'Telefon numarası',
+    role ENUM('admin', 'personel', 'sakin') NOT NULL DEFAULT 'sakin' COMMENT 'Kullanıcı rolü',
+    status ENUM('aktif', 'pasif') DEFAULT 'aktif' COMMENT 'Hesap durumu',
+    last_login_at TIMESTAMP NULL COMMENT 'Son giriş zamanı',
+    profile_photo VARCHAR(255) COMMENT 'Profil fotoğrafı yolu',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_email (email),
-    INDEX idx_role (role),
-    INDEX idx_is_active (is_active)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Kullanıcılar (Admin, Personel, Sakinler)';
 
--- Oturum/İkamet Tablosu (Hangi kullanıcı hangi dairede oturuyor)
-CREATE TABLE IF NOT EXISTS occupancy (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    user_id INT UNSIGNED NOT NULL,
-    apartment_id INT UNSIGNED NOT NULL,
-    type ENUM('owner', 'tenant') NOT NULL DEFAULT 'tenant',
-    start_date DATE NOT NULL,
-    end_date DATE NULL,
-    is_current TINYINT(1) NOT NULL DEFAULT 1,
-    notes TEXT NULL,
+-- Oturumlar tablosu (Daire - Sakin ilişkisi)
+CREATE TABLE IF NOT EXISTS occupancies (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    apartment_id INT NOT NULL COMMENT 'Daire ID',
+    user_id INT NOT NULL COMMENT 'Sakin ID',
+    is_owner BOOLEAN DEFAULT FALSE COMMENT 'Ev sahibi mi?',
+    start_date DATE NOT NULL COMMENT 'Başlangıç tarihi',
+    end_date DATE COMMENT 'Bitiş tarihi (NULL ise aktif)',
+    notes TEXT COMMENT 'Notlar',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE CASCADE,
-    INDEX idx_user_id (user_id),
-    INDEX idx_apartment_id (apartment_id),
-    INDEX idx_is_current (is_current)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Daire oturum kayıtları';
 
--- ============================================
--- B. OPERASYONEL TABLOLAR (İşin Kalbi)
--- ============================================
-
--- Kategoriler Tablosu
+-- Kategoriler tablosu
 CREATE TABLE IF NOT EXISTS categories (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    description TEXT NULL,
-    icon VARCHAR(50) NULL DEFAULT 'fas fa-tag',
-    color VARCHAR(20) NULL DEFAULT '#6c757d',
-    sla_hours INT UNSIGNED NOT NULL DEFAULT 48,
-    default_priority ENUM('low', 'medium', 'high', 'urgent') DEFAULT 'medium',
-    auto_assign_to INT UNSIGNED NULL,
-    is_active TINYINT(1) NOT NULL DEFAULT 1,
-    sort_order INT UNSIGNED DEFAULT 0,
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE COMMENT 'Kategori adı',
+    description TEXT COMMENT 'Kategori açıklaması',
+    type ENUM('talep', 'duyuru') NOT NULL DEFAULT 'talep' COMMENT 'Kategori tipi',
+    icon VARCHAR(50) COMMENT 'İkon sınıfı',
+    color VARCHAR(20) COMMENT 'Renk kodu',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (auto_assign_to) REFERENCES users(id) ON DELETE SET NULL,
-    INDEX idx_name (name),
-    INDEX idx_is_active (is_active),
-    INDEX idx_sort_order (sort_order)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Talep ve duyuru kategorileri';
 
--- Talepler/Şikayetler Tablosu
+-- Talepler tablosu
 CREATE TABLE IF NOT EXISTS tickets (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    ticket_number VARCHAR(20) NOT NULL UNIQUE,
-    user_id INT UNSIGNED NOT NULL,
-    apartment_id INT UNSIGNED NULL,
-    category_id INT UNSIGNED NOT NULL,
-    assigned_to INT UNSIGNED NULL,
-    title VARCHAR(255) NOT NULL,
-    description TEXT NOT NULL,
-    priority ENUM('low', 'medium', 'high', 'urgent') NOT NULL DEFAULT 'medium',
-    status ENUM('new', 'assigned', 'in_progress', 'pending', 'resolved', 'closed') NOT NULL DEFAULT 'new',
-    is_public TINYINT(1) NOT NULL DEFAULT 0,
-    location_detail VARCHAR(255) NULL,
-    satisfaction_score TINYINT UNSIGNED NULL CHECK (satisfaction_score BETWEEN 1 AND 5),
-    satisfaction_comment TEXT NULL,
-    resolved_at TIMESTAMP NULL,
-    closed_at TIMESTAMP NULL,
-    sla_deadline TIMESTAMP NULL,
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL COMMENT 'Talebi oluşturan kullanıcı',
+    apartment_id INT COMMENT 'İlgili daire',
+    category_id INT NOT NULL COMMENT 'Talep kategorisi',
+    title VARCHAR(200) NOT NULL COMMENT 'Talep başlığı',
+    description TEXT NOT NULL COMMENT 'Talep detayı',
+    priority ENUM('düşük', 'normal', 'yüksek', 'acil') DEFAULT 'normal' COMMENT 'Öncelik seviyesi',
+    status ENUM('beklemede', 'inceleniyor', 'devam ediyor', 'tamamlandı', 'iptal') DEFAULT 'beklemede' COMMENT 'Talep durumu',
+    assigned_to INT COMMENT 'Atanan personel',
+    attachment VARCHAR(255) COMMENT 'Ek dosya yolu',
+    response TEXT COMMENT 'Personel yanıtı',
+    completed_at TIMESTAMP NULL COMMENT 'Tamamlanma zamanı',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE SET NULL,
     FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT,
-    FOREIGN KEY (assigned_to) REFERENCES users(id) ON DELETE SET NULL,
-    INDEX idx_ticket_number (ticket_number),
-    INDEX idx_user_id (user_id),
-    INDEX idx_category_id (category_id),
-    INDEX idx_assigned_to (assigned_to),
-    INDEX idx_status (status),
-    INDEX idx_priority (priority),
-    INDEX idx_created_at (created_at),
-    INDEX idx_is_public (is_public)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    FOREIGN KEY (assigned_to) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Sakin talepleri';
 
--- Talep Aksiyonları/Tarihçe Tablosu
-CREATE TABLE IF NOT EXISTS ticket_actions (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    ticket_id INT UNSIGNED NOT NULL,
-    user_id INT UNSIGNED NOT NULL,
-    action_type ENUM('created', 'assigned', 'status_changed', 'comment', 'resolved', 'closed', 'rated', 'attachment_added') NOT NULL,
-    old_value VARCHAR(255) NULL,
-    new_value VARCHAR(255) NULL,
-    description TEXT NULL,
-    is_internal TINYINT(1) NOT NULL DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    INDEX idx_ticket_id (ticket_id),
-    INDEX idx_user_id (user_id),
-    INDEX idx_action_type (action_type),
-    INDEX idx_created_at (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Talep Ekleri/Dosyaları Tablosu
-CREATE TABLE IF NOT EXISTS ticket_attachments (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    ticket_id INT UNSIGNED NOT NULL,
-    user_id INT UNSIGNED NOT NULL,
-    file_name VARCHAR(255) NOT NULL,
-    file_path VARCHAR(500) NOT NULL,
-    file_type VARCHAR(100) NOT NULL,
-    file_size INT UNSIGNED NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    INDEX idx_ticket_id (ticket_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Duyurular Tablosu
+-- Duyurular tablosu
 CREATE TABLE IF NOT EXISTS announcements (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    user_id INT UNSIGNED NOT NULL,
-    title VARCHAR(255) NOT NULL,
-    content TEXT NOT NULL,
-    type ENUM('info', 'warning', 'urgent', 'maintenance') DEFAULT 'info',
-    target_blocks JSON NULL,
-    is_active TINYINT(1) NOT NULL DEFAULT 1,
-    publish_at TIMESTAMP NULL,
-    expire_at TIMESTAMP NULL,
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL COMMENT 'Duyuruyu oluşturan kullanıcı',
+    category_id INT NOT NULL COMMENT 'Duyuru kategorisi',
+    title VARCHAR(200) NOT NULL COMMENT 'Duyuru başlığı',
+    content TEXT NOT NULL COMMENT 'Duyuru içeriği',
+    priority ENUM('düşük', 'normal', 'yüksek') DEFAULT 'normal' COMMENT 'Öncelik seviyesi',
+    status ENUM('taslak', 'yayında', 'arşiv') DEFAULT 'yayında' COMMENT 'Duyuru durumu',
+    publish_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'Yayın tarihi',
+    expire_date TIMESTAMP NULL COMMENT 'Son geçerlilik tarihi',
+    attachment VARCHAR(255) COMMENT 'Ek dosya yolu',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    INDEX idx_is_active (is_active),
-    INDEX idx_publish_at (publish_at),
-    INDEX idx_type (type)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Duyurular';
 
--- Bildirimler Tablosu
+-- Bildirimler tablosu
 CREATE TABLE IF NOT EXISTS notifications (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    user_id INT UNSIGNED NOT NULL,
-    type VARCHAR(50) NOT NULL,
-    title VARCHAR(255) NOT NULL,
-    message TEXT NOT NULL,
-    data JSON NULL,
-    is_read TINYINT(1) NOT NULL DEFAULT 0,
-    read_at TIMESTAMP NULL,
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL COMMENT 'Bildirimi alacak kullanıcı',
+    type VARCHAR(50) NOT NULL COMMENT 'Bildirim tipi',
+    title VARCHAR(200) NOT NULL COMMENT 'Bildirim başlığı',
+    message TEXT NOT NULL COMMENT 'Bildirim mesajı',
+    link VARCHAR(255) COMMENT 'İlgili sayfa linki',
+    is_read BOOLEAN DEFAULT FALSE COMMENT 'Okundu mu?',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    read_at TIMESTAMP NULL COMMENT 'Okunma zamanı',
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    INDEX idx_user_id (user_id),
-    INDEX idx_is_read (is_read),
-    INDEX idx_created_at (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    INDEX idx_user_unread (user_id, is_read)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Kullanıcı bildirimleri';
 
--- ============================================
--- TRIGGER'LAR
--- ============================================
-
--- Talep numarası otomatik oluşturma
-DELIMITER //
-CREATE TRIGGER before_ticket_insert
-BEFORE INSERT ON tickets
-FOR EACH ROW
-BEGIN
-    DECLARE next_num INT;
-    SET next_num = (SELECT COALESCE(MAX(id), 0) + 1 FROM tickets);
-    SET NEW.ticket_number = CONCAT('TKT-', YEAR(NOW()), '-', LPAD(next_num, 6, '0'));
-    
-    -- SLA deadline hesaplama
-    IF NEW.sla_deadline IS NULL THEN
-        SET NEW.sla_deadline = DATE_ADD(NOW(), INTERVAL (
-            SELECT COALESCE(sla_hours, 48) FROM categories WHERE id = NEW.category_id
-        ) HOUR);
-    END IF;
-END//
-DELIMITER ;
-
--- Talep durumu değişikliği trigger
-DELIMITER //
-CREATE TRIGGER after_ticket_update
-AFTER UPDATE ON tickets
-FOR EACH ROW
-BEGIN
-    -- Çözüldü durumuna geçişte resolved_at güncelle
-    IF NEW.status = 'resolved' AND OLD.status != 'resolved' THEN
-        UPDATE tickets SET resolved_at = NOW() WHERE id = NEW.id;
-    END IF;
-    
-    -- Kapandı durumuna geçişte closed_at güncelle
-    IF NEW.status = 'closed' AND OLD.status != 'closed' THEN
-        UPDATE tickets SET closed_at = NOW() WHERE id = NEW.id;
-    END IF;
-END//
-DELIMITER ;
+-- İndeksler
+CREATE INDEX idx_apartments_status ON apartments(status);
+CREATE INDEX idx_users_role ON users(role);
+CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_tickets_status ON tickets(status);
+CREATE INDEX idx_tickets_user ON tickets(user_id);
+CREATE INDEX idx_tickets_assigned ON tickets(assigned_to);
+CREATE INDEX idx_announcements_status ON announcements(status);
+CREATE INDEX idx_announcements_publish ON announcements(publish_date);

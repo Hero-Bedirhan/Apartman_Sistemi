@@ -26,25 +26,25 @@ class AdminController extends Controller {
      */
     public function dashboard(): void {
         // Genel istatistikler
-        $stats = Ticket::getDashboardStats();
-        $categoryStats = Category::getStatistics();
-        $blockHeatmap = Block::getTicketHeatmap();
-        $dailyStats = Ticket::getDailyStats(30);
-        $topCategories = Category::getTopCategories(5);
+        $stats = Ticket::getDashboardStats() ?? [];
+        $categoryStats = Category::getStatistics() ?? [];
+        $blockHeatmap = Block::getTicketHeatmap() ?? [];
+        $dailyStats = Ticket::getDailyStats(30) ?? [];
+        $topCategories = Category::getTopCategories(5) ?? [];
         
         // Son talepler
-        $recentTickets = Ticket::getFiltered([], 10);
+        $recentTickets = Ticket::getFiltered([], 10) ?? [];
         
         // Acil talepler
-        $urgentTickets = Ticket::getFiltered(['priority' => 'urgent', 'status' => 'new'], 5);
+        $urgentTickets = Ticket::getFiltered(['priority' => 'acil', 'status' => 'beklemede'], 5) ?? [];
         
         // Personel performansı
-        $staffMembers = User::getActiveStaffMembers();
+        $staffMembers = User::getActiveStaffMembers() ?? [];
         $staffPerformance = [];
         foreach ($staffMembers as $staff) {
             $staffPerformance[] = [
                 'user' => $staff,
-                'stats' => $staff->getPerformanceStats()
+                'stats' => $staff->getPerformanceStats() ?? []
             ];
         }
         
@@ -67,7 +67,7 @@ class AdminController extends Controller {
      */
     public function users(): void {
         $role = $this->input('role');
-        $users = $role ? User::where('role', $role) : User::all('full_name');
+        $users = $role ? User::where('role', $role) : User::all('name');
         
         $this->data['users'] = $users;
         $this->data['selectedRole'] = $role;
@@ -224,7 +224,7 @@ class AdminController extends Controller {
      * Blok listesi
      */
     public function blocks(): void {
-        $blocks = Block::all('block_name');
+        $blocks = Block::all('name');
         
         foreach ($blocks as $block) {
             $block->stats = $block->getStats();
@@ -281,16 +281,17 @@ class AdminController extends Controller {
         $blockId = $this->input('block_id');
         
         if ($blockId) {
-            $apartments = Apartment::getByBlock($blockId);
+            $apartments = Apartment::getByBlock($blockId) ?? [];
         } else {
-            $apartments = Apartment::getAllWithBlock();
+            $apartments = Apartment::getAllWithBlock() ?? [];
         }
         
-        $blocks = Block::getActiveBlocks();
+        $blocks = Block::getActiveBlocks() ?? [];
         
-        $this->data['apartments'] = $apartments;
+        $this->data['apartments'] = $apartments ?? [];
         $this->data['blocks'] = $blocks;
         $this->data['selectedBlock'] = $blockId;
+        $this->data['filters'] = ['block_id' => $blockId];
         $this->data['csrf_token'] = $this->generateCSRFToken();
         
         $this->view('admin.apartments.index', $this->data);
@@ -306,11 +307,11 @@ class AdminController extends Controller {
         
         Apartment::create([
             'block_id' => $this->input('block_id'),
-            'floor_number' => $this->input('floor_number'),
-            'door_number' => trim($this->input('door_number')),
-            'type' => $this->input('type', '2+1'),
-            'square_meters' => $this->input('square_meters'),
-            'is_active' => 1
+            'floor' => $this->input('floor_number', 0),
+            'apartment_number' => trim($this->input('apartment_number')),
+            'type' => $this->input('room_count', '2+1'),
+            'area' => $this->input('square_meters') ?: null,
+            'status' => 'boş'
         ]);
         
         $this->redirectWith('/admin/apartments', 'success', 'Daire başarıyla oluşturuldu.');
@@ -326,11 +327,11 @@ class AdminController extends Controller {
         
         $apartment = Apartment::findOrFail($id);
         $apartment->block_id = $this->input('block_id');
-        $apartment->floor_number = $this->input('floor_number');
-        $apartment->door_number = trim($this->input('door_number'));
-        $apartment->type = $this->input('type');
-        $apartment->square_meters = $this->input('square_meters');
-        $apartment->is_active = $this->input('is_active', 0);
+        $apartment->floor = $this->input('floor_number', 0);
+        $apartment->apartment_number = trim($this->input('apartment_number'));
+        $apartment->type = $this->input('room_count', '2+1');
+        $apartment->area = $this->input('square_meters') ?: null;
+        $apartment->status = $this->input('is_active', 0) ? 'dolu' : 'boş';
         $apartment->save();
         
         $this->redirectWith('/admin/apartments', 'success', 'Daire başarıyla güncellendi.');
@@ -433,10 +434,10 @@ class AdminController extends Controller {
             'search' => $this->input('search')
         ];
         
-        $tickets = Ticket::getFiltered(array_filter($filters), 50);
-        $categories = Category::getActiveCategories();
-        $staffMembers = User::getActiveStaffMembers();
-        $blocks = Block::getActiveBlocks();
+        $tickets = Ticket::getFiltered(array_filter($filters), 50) ?? [];
+        $categories = Category::getActiveCategories() ?? [];
+        $staffMembers = User::getActiveStaffMembers() ?? [];
+        $blocks = Block::getActiveBlocks() ?? [];
         
         $this->data['tickets'] = $tickets;
         $this->data['categories'] = $categories;
@@ -455,12 +456,40 @@ class AdminController extends Controller {
         $ticket = Ticket::getWithDetails($id);
         if (!$ticket) {
             $this->redirectWith('/admin/tickets', 'error', 'Talep bulunamadı.');
+            return;
         }
         
         $ticketObj = Ticket::find($id);
-        $actions = $ticketObj->getActions();
-        $attachments = $ticketObj->getAttachments();
-        $staffMembers = User::getActiveStaffMembers();
+        $actions = $ticketObj ? $ticketObj->getActions() : [];
+        $attachments = $ticketObj ? $ticketObj->getAttachments() : [];
+        $staffMembers = User::getActiveStaffMembers() ?? [];
+        
+        // Eksik alanları kontrol et ve varsayılan değerler ata
+        $ticket = array_merge([
+            'id' => $id,
+            'ticket_number' => 'T-' . str_pad($id, 6, '0', STR_PAD_LEFT),
+            'title' => '',
+            'description' => '',
+            'status' => 'beklemede',
+            'priority' => 'normal',
+            'is_public' => 0,
+            'user_name' => '',
+            'user_phone' => '',
+            'user_email' => '',
+            'block_name' => '',
+            'door_number' => '',
+            'apartment_number' => '',
+            'category_name' => '',
+            'category_icon' => 'fas fa-ticket-alt',
+            'category_color' => '#6c757d',
+            'assigned_to' => null,
+            'assigned_name' => null,
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s'),
+            'resolved_at' => null,
+            'satisfaction_score' => null,
+            'location_detail' => null
+        ], $ticket);
         
         $this->data['ticket'] = $ticket;
         $this->data['actions'] = $actions;
@@ -484,7 +513,16 @@ class AdminController extends Controller {
         $note = $this->input('note');
         
         if ($ticket->assignTo($staffId, Auth::id(), $note)) {
-            $this->json(['success' => true, 'message' => 'Talep başarıyla atandı.']);
+            // Atanan personelin bilgisini al
+            $db = Database::getInstance();
+            $staff = $db->fetchOne("SELECT id, full_name FROM users WHERE id = ?", 'i', $staffId);
+            $staffName = $staff['full_name'] ?? 'Bilinmiyor';
+            
+            $this->json([
+                'success' => true, 
+                'message' => $staffName . ' personeline atandı',
+                'staffName' => $staffName
+            ]);
         } else {
             $this->json(['success' => false, 'message' => 'Atama sırasında bir hata oluştu.'], 500);
         }

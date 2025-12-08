@@ -10,7 +10,7 @@ ob_start();
             <select class="form-select form-select-sm d-inline-block w-auto me-2" onchange="location.href='/admin/users?role='+this.value">
                 <option value="">Tüm Roller</option>
                 <option value="admin" <?= ($selectedRole ?? '') === 'admin' ? 'selected' : '' ?>>Yönetici</option>
-                <option value="staff" <?= ($selectedRole ?? '') === 'staff' ? 'selected' : '' ?>>Personel</option>
+                <option value="personel" <?= ($selectedRole ?? '') === 'personel' ? 'selected' : '' ?>>Personel</option>
                 <option value="resident" <?= ($selectedRole ?? '') === 'resident' ? 'selected' : '' ?>>Site Sakini</option>
             </select>
             <a href="/admin/users/create" class="btn btn-sm btn-primary">

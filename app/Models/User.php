@@ -10,8 +10,8 @@ class User extends Model {
     protected static string $table = 'users';
     
     protected array $fillable = [
-        'full_name', 'email', 'password', 'phone', 'role', 
-        'profile_image', 'is_active', 'email_verified_at', 
+        'name', 'email', 'password', 'phone', 'role', 
+        'profile_photo', 'status', 'email_verified_at', 
         'last_login_at', 'remember_token'
     ];
     
@@ -19,8 +19,8 @@ class User extends Model {
     
     // Rol sabitleri
     const ROLE_ADMIN = 'admin';
-    const ROLE_STAFF = 'staff';
-    const ROLE_RESIDENT = 'resident';
+    const ROLE_STAFF = 'personel';
+    const ROLE_RESIDENT = 'sakin';
     
     /**
      * Email ile kullanıcı bul
@@ -80,12 +80,12 @@ class User extends Model {
      * Kullanıcının oturduğu daire bilgisi
      */
     public function getOccupancy(): ?array {
-        $sql = "SELECT o.*, a.door_number, a.floor_number, a.type as apartment_type,
-                       b.block_name
-                FROM occupancy o
+        $sql = "SELECT o.*, a.apartment_number, a.floor, a.type as apartment_type,
+                       b.name as block_name
+                FROM occupancies o
                 JOIN apartments a ON o.apartment_id = a.id
                 JOIN blocks b ON a.block_id = b.id
-                WHERE o.user_id = ? AND o.is_current = 1
+                WHERE o.user_id = ? AND o.end_date IS NULL
                 LIMIT 1";
         
         return self::rawQuerySingle($sql, [$this->id]);
@@ -96,7 +96,7 @@ class User extends Model {
      */
     public function getTickets(int $limit = 10): array {
         $sql = "SELECT t.*, c.name as category_name, c.icon as category_icon,
-                       a.door_number, b.block_name
+                       a.apartment_number, b.name as block_name
                 FROM tickets t
                 JOIN categories c ON t.category_id = c.id
                 LEFT JOIN apartments a ON t.apartment_id = a.id
@@ -113,18 +113,18 @@ class User extends Model {
      */
     public function getAssignedTickets(int $limit = 10): array {
         $sql = "SELECT t.*, c.name as category_name, c.icon as category_icon,
-                       u.full_name as requester_name, a.door_number, b.block_name
+                       u.name as requester_name, a.apartment_number, b.name as block_name
                 FROM tickets t
                 JOIN categories c ON t.category_id = c.id
                 JOIN users u ON t.user_id = u.id
                 LEFT JOIN apartments a ON t.apartment_id = a.id
                 LEFT JOIN blocks b ON a.block_id = b.id
-                WHERE t.assigned_to = ? AND t.status NOT IN ('closed')
+                WHERE t.assigned_to = ? AND t.status NOT IN ('tamamlandı', 'iptal')
                 ORDER BY 
                     CASE t.priority 
-                        WHEN 'urgent' THEN 1 
-                        WHEN 'high' THEN 2 
-                        WHEN 'medium' THEN 3 
+                        WHEN 'acil' THEN 1 
+                        WHEN 'yüksek' THEN 2 
+                        WHEN 'normal' THEN 3 
                         ELSE 4 
                     END,
                     t.created_at DESC
@@ -168,11 +168,10 @@ class User extends Model {
                 'type' => $notif['type'] ?? 'default',
                 'title' => $notif['title'] ?? 'Bildirim',
                 'message' => $notif['message'] ?? '',
-                'data' => $notif['data'] ?? null,
+                'link' => $notif['link'] ?? null,
                 'is_read' => (bool)($notif['is_read'] ?? 0),
                 'read_at' => $notif['read_at'] ?? null,
                 'created_at' => $notif['created_at'] ?? date('Y-m-d H:i:s'),
-                'updated_at' => $notif['updated_at'] ?? null,
             ];
         }, $notifications);
     }
@@ -188,7 +187,7 @@ class User extends Model {
      * Aktif personelleri getir
      */
     public static function getActiveStaffMembers(): array {
-        return self::whereMultiple(['role' => self::ROLE_STAFF, 'is_active' => 1]);
+        return self::whereMultiple(['role' => self::ROLE_STAFF, 'status' => 'aktif']);
     }
     
     /**
@@ -197,11 +196,10 @@ class User extends Model {
     public function getPerformanceStats(): array {
         $sql = "SELECT 
                     COUNT(*) as total_tickets,
-                    SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) as closed_tickets,
-                    AVG(CASE WHEN closed_at IS NOT NULL 
-                        THEN TIMESTAMPDIFF(HOUR, created_at, closed_at) 
-                        ELSE NULL END) as avg_resolution_hours,
-                    AVG(satisfaction_score) as avg_satisfaction
+                    SUM(CASE WHEN status = 'tamamlandı' THEN 1 ELSE 0 END) as closed_tickets,
+                    AVG(CASE WHEN completed_at IS NOT NULL 
+                        THEN TIMESTAMPDIFF(HOUR, created_at, completed_at) 
+                        ELSE NULL END) as avg_resolution_hours
                 FROM tickets 
                 WHERE assigned_to = ?";
         
@@ -210,9 +208,51 @@ class User extends Model {
     
     /**
      * Son giriş zamanını güncelle
+     * Note: last_login_at column doesn't exist in current schema
      */
     public function updateLastLogin(): void {
-        $this->last_login_at = date('Y-m-d H:i:s');
-        $this->save();
+        // Skip - column doesn't exist
+        return;
+    }
+    
+    /**
+     * Magic getter - Veritabanı field isimleri ile kod arasındaki uyumsuzlukları çözmek için
+     */
+    public function __get(string $name) {
+        // full_name istendi ama veritabanında 'name' var
+        if ($name === 'full_name') {
+            return $this->attributes['name'] ?? null;
+        }
+        // is_active istendi ama veritabanında 'status' var
+        if ($name === 'is_active') {
+            return ($this->attributes['status'] ?? 'pasif') === 'aktif';
+        }
+        // profile_image istendi ama veritabanında 'profile_photo' var
+        if ($name === 'profile_image') {
+            return $this->attributes['profile_photo'] ?? null;
+        }
+        return parent::__get($name);
+    }
+    
+    /**
+     * Magic setter - Veritabanı field isimleri ile kod arasındaki uyumsuzlukları çözmek için
+     */
+    public function __set(string $name, $value): void {
+        // full_name set edildi ama veritabanına 'name' olarak kaydet
+        if ($name === 'full_name') {
+            $this->attributes['name'] = $value;
+            return;
+        }
+        // is_active set edildi ama veritabanına 'status' olarak kaydet
+        if ($name === 'is_active') {
+            $this->attributes['status'] = $value ? 'aktif' : 'pasif';
+            return;
+        }
+        // profile_image set edildi ama veritabanına 'profile_photo' olarak kaydet
+        if ($name === 'profile_image') {
+            $this->attributes['profile_photo'] = $value;
+            return;
+        }
+        parent::__set($name, $value);
     }
 }

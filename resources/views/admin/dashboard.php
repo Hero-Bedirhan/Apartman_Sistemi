@@ -135,9 +135,10 @@ ob_start();
             <div class="card-body">
                 <div class="row">
                     <?php 
-                    $maxTickets = max(array_column($blockHeatmap, 'ticket_count')) ?: 1;
+                    $maxTickets = !empty($blockHeatmap) ? max(array_column($blockHeatmap, 'ticket_count')) : 1;
+                    $maxTickets = $maxTickets ?: 1;
                     foreach ($blockHeatmap as $block): 
-                        $ratio = $block['ticket_count'] / $maxTickets;
+                        $ratio = ($block['ticket_count'] ?? 0) / $maxTickets;
                         if ($ratio > 0.75) $heatClass = 'heat-critical';
                         elseif ($ratio > 0.5) $heatClass = 'heat-high';
                         elseif ($ratio > 0.25) $heatClass = 'heat-medium';
@@ -145,9 +146,9 @@ ob_start();
                     ?>
                     <div class="col-6 mb-2">
                         <div class="heatmap-cell <?= $heatClass ?>">
-                            <strong><?= htmlspecialchars($block['block_name']) ?></strong>
-                            <span><?= $block['ticket_count'] ?> talep</span>
-                            <small><?= $block['open_count'] ?> açık</small>
+                            <strong><?= htmlspecialchars($block['block_name'] ?? '') ?></strong>
+                            <span><?= $block['ticket_count'] ?? 0 ?> talep</span>
+                            <small><?= $block['open_count'] ?? 0 ?> açık</small>
                         </div>
                     </div>
                     <?php endforeach; ?>
@@ -176,11 +177,11 @@ ob_start();
                         <tbody>
                             <?php foreach ($staffPerformance as $perf): ?>
                             <tr>
-                                <td><?= htmlspecialchars($perf['user']->full_name) ?></td>
+                                <td><?= htmlspecialchars($perf['user']->full_name ?? '') ?></td>
                                 <td class="text-center"><?= $perf['stats']['closed_tickets'] ?? 0 ?></td>
                                 <td class="text-center"><?= number_format($perf['stats']['avg_resolution_hours'] ?? 0, 1) ?>s</td>
                                 <td class="text-center">
-                                    <?php if ($perf['stats']['avg_satisfaction']): ?>
+                                    <?php if (isset($perf['stats']['avg_satisfaction']) && $perf['stats']['avg_satisfaction']): ?>
                                     <span class="text-warning"><i class="fas fa-star"></i></span>
                                     <?= number_format($perf['stats']['avg_satisfaction'], 1) ?>
                                     <?php else: ?>
@@ -211,13 +212,13 @@ ob_start();
                 <?php else: ?>
                 <div class="list-group list-group-flush">
                     <?php foreach ($urgentTickets as $ticket): ?>
-                    <a href="/admin/tickets/<?= $ticket['id'] ?>" class="list-group-item list-group-item-action">
+                    <a href="/admin/tickets/<?= $ticket['id'] ?? '' ?>" class="list-group-item list-group-item-action">
                         <div class="d-flex justify-content-between">
-                            <strong><?= htmlspecialchars($ticket['title']) ?></strong>
-                            <small class="text-danger"><?= $ticket['ticket_number'] ?></small>
+                            <strong><?= htmlspecialchars($ticket['title'] ?? '') ?></strong>
+                            <small class="text-danger"><?= $ticket['ticket_number'] ?? '' ?></small>
                         </div>
                         <small class="text-muted">
-                            <?= htmlspecialchars($ticket['block_name'] ?? '') ?> - <?= htmlspecialchars($ticket['user_name']) ?>
+                            <?= htmlspecialchars($ticket['block_name'] ?? '') ?> - <?= htmlspecialchars($ticket['user_name'] ?? '') ?>
                         </small>
                     </a>
                     <?php endforeach; ?>
@@ -252,19 +253,19 @@ ob_start();
                         </thead>
                         <tbody>
                             <?php foreach ($recentTickets as $ticket): ?>
-                            <tr style="cursor: pointer" onclick="window.location='/admin/tickets/<?= $ticket['id'] ?>'">
-                                <td><code><?= $ticket['ticket_number'] ?></code></td>
-                                <td><?= htmlspecialchars(mb_substr($ticket['title'], 0, 40)) ?><?= mb_strlen($ticket['title']) > 40 ? '...' : '' ?></td>
+                            <tr style="cursor: pointer" onclick="window.location='/admin/tickets/<?= $ticket['id'] ?? '' ?>'">
+                                <td><code><?= $ticket['ticket_number'] ?? '' ?></code></td>
+                                <td><?= htmlspecialchars(mb_substr($ticket['title'] ?? '', 0, 40)) ?><?= mb_strlen($ticket['title'] ?? '') > 40 ? '...' : '' ?></td>
                                 <td>
-                                    <span style="color: <?= $ticket['category_color'] ?>">
-                                        <i class="<?= $ticket['category_icon'] ?> me-1"></i>
+                                    <span style="color: <?= $ticket['category_color'] ?? '#000' ?>">
+                                        <i class="<?= $ticket['category_icon'] ?? 'fas fa-ticket-alt' ?> me-1"></i>
                                     </span>
-                                    <?= htmlspecialchars($ticket['category_name']) ?>
+                                    <?= htmlspecialchars($ticket['category_name'] ?? '') ?>
                                 </td>
-                                <td><?= htmlspecialchars(($ticket['block_name'] ?? '') . ($ticket['door_number'] ? ' / ' . $ticket['door_number'] : '')) ?></td>
-                                <td><span class="badge priority-<?= $ticket['priority'] ?>"><?= ucfirst($ticket['priority']) ?></span></td>
-                                <td><span class="badge status-<?= $ticket['status'] ?>"><?= ucfirst(str_replace('_', ' ', $ticket['status'])) ?></span></td>
-                                <td><?= date('d.m.Y H:i', strtotime($ticket['created_at'])) ?></td>
+                                <td><?= htmlspecialchars(($ticket['block_name'] ?? '') . (isset($ticket['door_number']) && $ticket['door_number'] ? ' / ' . $ticket['door_number'] : '')) ?></td>
+                                <td><span class="badge priority-<?= $ticket['priority'] ?? 'normal' ?>"><?= ucfirst($ticket['priority'] ?? 'normal') ?></span></td>
+                                <td><span class="badge status-<?= $ticket['status'] ?? 'yeni' ?>"><?= ucfirst(str_replace('_', ' ', $ticket['status'] ?? 'yeni')) ?></span></td>
+                                <td><?= isset($ticket['created_at']) ? date('d.m.Y H:i', strtotime($ticket['created_at'])) : '' ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>

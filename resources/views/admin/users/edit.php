@@ -46,7 +46,7 @@ ob_start();
                             <label class="form-label">Rol *</label>
                             <select class="form-select" name="role" id="roleSelect" required>
                                 <option value="resident" <?= $user->role === 'resident' ? 'selected' : '' ?>>Site Sakini</option>
-                                <option value="staff" <?= $user->role === 'staff' ? 'selected' : '' ?>>Personel</option>
+                                <option value="personel" <?= $user->role === 'personel' ? 'selected' : '' ?>>Personel</option>
                                 <option value="admin" <?= $user->role === 'admin' ? 'selected' : '' ?>>Yönetici</option>
                             </select>
                         </div>
@@ -76,7 +76,7 @@ ob_start();
                                         <option value="">Seçiniz...</option>
                                         <?php foreach ($blocks as $block): ?>
                                         <option value="<?= $block->id ?>" <?= ($occupancy && $occupancy['block_id'] == $block->id) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($block->block_name) ?>
+                                            <?= htmlspecialchars($block->name ?? 'N/A') ?>
                                         </option>
                                         <?php endforeach; ?>
                                     </select>

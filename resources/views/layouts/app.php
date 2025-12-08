@@ -2,7 +2,9 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= Session::get('csrf_token', '') ?>">
     <title><?= $pageTitle ?? 'Site Yönetim Sistemi' ?></title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     
@@ -25,7 +27,7 @@
         }
         
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Roboto, 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
             background-color: #f8f9fc;
         }
         
@@ -172,7 +174,7 @@
         .status-new { background-color: var(--primary-color) !important; }
         .status-assigned { background-color: var(--info-color) !important; }
         .status-in_progress { background-color: var(--warning-color) !important; color: #000 !important; }
-        .status-pending { background-color: var(--secondary-color) !important; }
+        .status-pending { background-color: #6c757d !important; color: white !important; }
         .status-resolved { background-color: var(--success-color) !important; }
         .status-closed { background-color: #5a5c69 !important; }
         
@@ -289,7 +291,17 @@
     </style>
 </head>
 <body>
-    <?php if ($isLoggedIn): ?>
+    <?php 
+    // Check if user is logged in
+    $isLoggedIn = isset($_SESSION['user_id']) && !empty($_SESSION['user_id']);
+    
+    // Ensure $auth is set
+    if (!isset($auth) && $isLoggedIn) {
+        require_once __DIR__ . '/../../../app/Auth.php';
+        $auth = Auth::user();
+    }
+    ?>
+    <?php if ($isLoggedIn && $auth): ?>
     <!-- Sidebar -->
     <nav class="sidebar" id="sidebar">
         <div class="brand">
@@ -302,7 +314,7 @@
             <!-- Admin Menu -->
             <li class="nav-item">
                 <a class="nav-link <?= strpos($_SERVER['REQUEST_URI'], '/admin/dashboard') !== false ? 'active' : '' ?>" href="/admin/dashboard">
-                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                    <i class="fas fa-tachometer-alt"></i> Ana Sayfa
                 </a>
             </li>
             
@@ -353,11 +365,11 @@
                 </a>
             </li>
             
-            <?php elseif ($auth->role === 'staff'): ?>
+            <?php elseif ($auth->role === 'personel'): ?>
             <!-- Staff Menu -->
             <li class="nav-item">
                 <a class="nav-link <?= strpos($_SERVER['REQUEST_URI'], '/staff/dashboard') !== false ? 'active' : '' ?>" href="/staff/dashboard">
-                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                    <i class="fas fa-tachometer-alt"></i> Ana Sayfa
                 </a>
             </li>
             <li class="nav-item">
@@ -430,7 +442,7 @@
                     <a href="#" class="position-relative text-secondary" data-bs-toggle="dropdown">
                         <i class="fas fa-bell fa-lg"></i>
                         <?php 
-                        $unread = $auth->getUnreadNotificationCount();
+                        $unread = isset($auth) && $auth ? $auth->getUnreadNotificationCount() : 0;
                         if ($unread > 0): 
                         ?>
                         <span class="badge bg-danger notification-badge"><?= $unread ?></span>
@@ -439,36 +451,65 @@
                     <div class="dropdown-menu dropdown-menu-end" style="width: 300px; max-height: 400px; overflow-y: auto;">
                         <h6 class="dropdown-header">Bildirimler</h6>
                         <?php 
-                        $notifications = $auth->getNotifications(5);
+                        $notifications = ($auth && method_exists($auth, 'getNotifications')) ? $auth->getNotifications(5) : [];
                         if (empty($notifications)): 
                         ?>
                         <span class="dropdown-item text-muted">Bildirim yok</span>
                         <?php else: 
                             foreach ($notifications as $notif): 
                         ?>
-                        <a href="#" class="dropdown-item <?= (!empty($notif['is_read']) ? '' : 'bg-light') ?>">
+                        <a href="<?= htmlspecialchars($notif['link'] ?? '#') ?>" 
+                           class="dropdown-item notification-item <?= (!empty($notif['is_read']) ? '' : 'bg-light') ?>"
+                           data-notification-id="<?= htmlspecialchars($notif['id'] ?? '') ?>">
                             <small class="text-muted"><?= date('d.m.Y H:i', strtotime($notif['created_at'] ?? date('Y-m-d H:i:s'))) ?></small><br>
                             <strong><?= htmlspecialchars($notif['title'] ?? 'Bildirim') ?></strong>
+                            <p class="mb-0 small text-gray-600"><?= htmlspecialchars(substr($notif['message'] ?? '', 0, 100)) ?></p>
                         </a>
                         <?php 
                             endforeach;
                         endif; 
                         ?>
                         <div class="dropdown-divider"></div>
-                        <a class="dropdown-item text-center small" href="/<?= $auth->role ?>/notifications">Tümünü Gör</a>
+                        <a class="dropdown-item text-center small" href="/<?= isset($auth->role) ? $auth->role : 'resident' ?>/notifications">Tümünü Gör</a>
                     </div>
                 </div>
+                
+                <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    // Bildirim linklerine tıklandığında bildirimi okundu olarak işaretle
+                    document.querySelectorAll('.notification-item').forEach(function(notifLink) {
+                        notifLink.addEventListener('click', function(e) {
+                            const notificationId = this.getAttribute('data-notification-id');
+                            const href = this.getAttribute('href');
+                            
+                            if (notificationId && href && href !== '#') {
+                                // Bildirimi okundu olarak işaretle
+                                fetch('/api/notifications/mark-read', {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                                    },
+                                    body: JSON.stringify({
+                                        notification_id: notificationId
+                                    })
+                                }).catch(err => console.error('Bildirim işaretleme hatası:', err));
+                            }
+                        });
+                    });
+                });
+                </script>
                 
                 <!-- User Menu -->
                 <div class="dropdown">
                     <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle" data-bs-toggle="dropdown">
                         <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                            <?= strtoupper(substr($auth->full_name, 0, 1)) ?>
+                            <?= ($auth && isset($auth->full_name)) ? strtoupper(substr($auth->full_name, 0, 1)) : 'U' ?>
                         </div>
-                        <span class="d-none d-md-inline text-gray-700"><?= htmlspecialchars($auth->full_name) ?></span>
+                        <span class="d-none d-md-inline text-gray-700"><?= ($auth && isset($auth->full_name)) ? htmlspecialchars($auth->full_name) : 'Kullanıcı' ?></span>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><span class="dropdown-item-text text-muted small"><?= $auth->getRoleName() ?></span></li>
+                        <li><span class="dropdown-item-text text-muted small"><?= $auth && method_exists($auth, 'getRoleName') ? $auth->getRoleName() : '' ?></span></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="/profile"><i class="fas fa-user me-2"></i> Profilim</a></li>
                         <li><hr class="dropdown-divider"></li>

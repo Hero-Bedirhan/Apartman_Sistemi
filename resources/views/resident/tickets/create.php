@@ -29,12 +29,12 @@ ob_start();
                             <div class="col-md-4 col-6">
                                 <div class="form-check category-card">
                                     <input class="form-check-input visually-hidden" type="radio" name="category_id" 
-                                           value="<?= $cat->id ?>" id="cat<?= $cat->id ?>" required>
-                                    <label class="form-check-label d-block p-3 border rounded text-center cursor-pointer" for="cat<?= $cat->id ?>">
-                                        <?php if ($cat->icon): ?>
-                                        <i class="<?= htmlspecialchars($cat->icon) ?> fa-2x mb-2 d-block" style="color: <?= $cat->color ?? '#6c757d' ?>"></i>
+                                           value="<?= $cat['id'] ?? $cat->id ?>" id="cat<?= $cat['id'] ?? $cat->id ?>" required>
+                                    <label class="form-check-label d-block p-3 border rounded text-center cursor-pointer" for="cat<?= $cat['id'] ?? $cat->id ?>">
+                                        <?php if ($cat['icon'] ?? $cat->icon ?? false): ?>
+                                        <i class="<?= htmlspecialchars($cat['icon'] ?? $cat->icon) ?> fa-2x mb-2 d-block" style="color: <?= $cat['color'] ?? $cat->color ?? '#6c757d' ?>"></i>
                                         <?php endif; ?>
-                                        <span class="d-block"><?= htmlspecialchars($cat->category_name) ?></span>
+                                        <span class="d-block"><?= htmlspecialchars($cat['name'] ?? $cat->name) ?></span>
                                     </label>
                                 </div>
                             </div>
@@ -45,7 +45,7 @@ ob_start();
                     <!-- Konu -->
                     <div class="mb-3">
                         <label class="form-label fw-bold">Konu *</label>
-                        <input type="text" class="form-control" name="subject" required 
+                        <input type="text" class="form-control" name="title" required 
                                placeholder="Talebinizi kısaca özetleyin" maxlength="200">
                         <div class="form-text">Maksimum 200 karakter</div>
                     </div>
@@ -90,22 +90,22 @@ ob_start();
                     <div class="mb-3">
                         <label class="form-label">Aciliyet</label>
                         <div class="btn-group w-100" role="group">
-                            <input type="radio" class="btn-check" name="priority" value="low" id="prioLow">
+                            <input type="radio" class="btn-check" name="priority" value="düşük" id="prioLow">
                             <label class="btn btn-outline-secondary" for="prioLow">
-                                <i class="fas fa-minus me-1"></i>Normal
+                                <i class="fas fa-minus me-1"></i>Düşük
                             </label>
                             
-                            <input type="radio" class="btn-check" name="priority" value="medium" id="prioMed" checked>
+                            <input type="radio" class="btn-check" name="priority" value="normal" id="prioMed" checked>
                             <label class="btn btn-outline-info" for="prioMed">
-                                <i class="fas fa-clock me-1"></i>Orta
+                                <i class="fas fa-clock me-1"></i>Normal
                             </label>
                             
-                            <input type="radio" class="btn-check" name="priority" value="high" id="prioHigh">
+                            <input type="radio" class="btn-check" name="priority" value="yüksek" id="prioHigh">
                             <label class="btn btn-outline-warning" for="prioHigh">
                                 <i class="fas fa-exclamation me-1"></i>Yüksek
                             </label>
                             
-                            <input type="radio" class="btn-check" name="priority" value="urgent" id="prioUrg">
+                            <input type="radio" class="btn-check" name="priority" value="acil" id="prioUrg">
                             <label class="btn btn-outline-danger" for="prioUrg">
                                 <i class="fas fa-fire me-1"></i>Acil
                             </label>

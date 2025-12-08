@@ -270,7 +270,21 @@ document.getElementById('assignForm').addEventListener('submit', function(e) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            location.reload();
+            // Başarılı mesaj göster
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'alert alert-success alert-dismissible fade show';
+            alertDiv.setAttribute('role', 'alert');
+            alertDiv.innerHTML = `
+                <i class="fas fa-check-circle me-2"></i>
+                <strong>Başarılı!</strong> ${data.message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+            `;
+            
+            // Sayfanın en üstüne ekle
+            document.querySelector('.row').insertBefore(alertDiv, document.querySelector('.row').firstChild);
+            
+            // 2 saniye sonra sayfayı yenile
+            setTimeout(() => location.reload(), 2000);
         } else {
             alert(data.message || 'Bir hata oluştu');
         }

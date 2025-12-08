@@ -60,14 +60,14 @@ class Notification extends Model {
     /**
      * Yeni bildirim oluştur
      */
-    public static function createNotification(int $userId, string $type, string $title, string $message, ?array $data = null): int {
+    public static function createNotification(int $userId, string $type, string $title, string $message, ?string $link = null): int {
         $db = Database::getInstance();
         return $db->insert('notifications', [
             'user_id' => $userId,
             'type' => $type,
             'title' => $title,
             'message' => $message,
-            'data' => $data ? json_encode($data) : null
+            'link' => $link
         ]);
     }
 }

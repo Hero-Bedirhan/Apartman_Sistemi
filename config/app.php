@@ -9,8 +9,8 @@ return [
     'version' => '1.0.0',
     'timezone' => 'Europe/Istanbul',
     'locale' => 'tr',
-    'debug' => true,
-    'url' => 'http://localhost/apartman_sistemi',
+    'debug' => $_ENV['APP_DEBUG'] ?? true,
+    'url' => $_ENV['APP_URL'] ?? 'http://localhost',
     
     // Roller
     'roles' => [

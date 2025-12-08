@@ -79,10 +79,10 @@ ob_start();
                         <thead>
                             <tr>
                                 <th>Talep</th>
-                                <th>Konum</th>
+                                <th>Daire</th>
                                 <th>Durum</th>
                                 <th>Öncelik</th>
-                                <th>SLA</th>
+                                <th>Tarih</th>
                                 <th></th>
                             </tr>
                         </thead>
@@ -90,18 +90,17 @@ ob_start();
                             <?php foreach ($priorityTickets as $ticket): ?>
                             <?php
                             $statusBadge = [
-                                'new' => 'bg-primary',
-                                'assigned' => 'bg-info',
-                                'in_progress' => 'bg-warning',
-                                'waiting' => 'bg-secondary',
-                                'resolved' => 'bg-success',
-                                'closed' => 'bg-dark'
+                                'beklemede' => 'bg-primary',
+                                'inceleniyor' => 'bg-info',
+                                'devam ediyor' => 'bg-warning',
+                                'tamamlandı' => 'bg-success',
+                                'iptal' => 'bg-dark'
                             ];
                             $priorityBadge = [
-                                'low' => 'bg-secondary',
-                                'medium' => 'bg-info',
-                                'high' => 'bg-warning',
-                                'urgent' => 'bg-danger'
+                                'düşük' => 'bg-secondary',
+                                'normal' => 'bg-info',
+                                'yüksek' => 'bg-warning',
+                                'acil' => 'bg-danger'
                             ];
                             ?>
                             <tr>
@@ -110,30 +109,15 @@ ob_start();
                                         <strong>#<?= $ticket->id ?></strong>
                                     </a>
                                     <br>
-                                    <small class="text-muted"><?= htmlspecialchars(mb_substr($ticket->subject, 0, 40)) ?>...</small>
+                                    <small class="text-muted"><?= htmlspecialchars(mb_substr($ticket->title ?? '', 0, 40)) ?><?= mb_strlen($ticket->title ?? '') > 40 ? '...' : '' ?></small>
                                 </td>
                                 <td>
-                                    <small><?= htmlspecialchars($ticket->block_name ?? '-') ?></small>
-                                    <br>
                                     <small class="text-muted">Daire: <?= htmlspecialchars($ticket->apartment_number ?? '-') ?></small>
                                 </td>
-                                <td><span class="badge <?= $statusBadge[$ticket->status] ?? 'bg-secondary' ?>"><?= $ticket->status ?></span></td>
-                                <td><span class="badge <?= $priorityBadge[$ticket->priority] ?? 'bg-secondary' ?>"><?= $ticket->priority ?></span></td>
+                                <td><span class="badge <?= $statusBadge[$ticket->status ?? ''] ?? 'bg-secondary' ?>"><?= ucfirst($ticket->status ?? '') ?></span></td>
+                                <td><span class="badge <?= $priorityBadge[$ticket->priority ?? ''] ?? 'bg-secondary' ?>"><?= ucfirst($ticket->priority ?? '') ?></span></td>
                                 <td>
-                                    <?php if ($ticket->sla_remaining_hours !== null): ?>
-                                        <?php if ($ticket->sla_remaining_hours < 0): ?>
-                                        <span class="text-danger fw-bold">
-                                            <i class="fas fa-exclamation-triangle"></i>
-                                            Aşıldı!
-                                        </span>
-                                        <?php elseif ($ticket->sla_remaining_hours < 4): ?>
-                                        <span class="text-warning fw-bold"><?= number_format($ticket->sla_remaining_hours, 1) ?>s</span>
-                                        <?php else: ?>
-                                        <span class="text-success"><?= number_format($ticket->sla_remaining_hours, 1) ?>s</span>
-                                        <?php endif; ?>
-                                    <?php else: ?>
-                                    <span class="text-muted">-</span>
-                                    <?php endif; ?>
+                                    <small class="text-muted"><?= isset($ticket->created_at) ? date('d.m.Y', strtotime($ticket->created_at)) : '-' ?></small>
                                 </td>
                                 <td>
                                     <a href="/staff/tickets/<?= $ticket->id ?>" class="btn btn-sm btn-primary">
@@ -166,11 +150,13 @@ ob_start();
                     <div class="list-group-item">
                         <div class="d-flex w-100 justify-content-between">
                             <div>
-                                <i class="fas fa-<?= $activity->action_type == 'status_change' ? 'exchange-alt' : ($activity->action_type == 'comment' ? 'comment' : 'edit') ?> text-primary me-2"></i>
-                                <strong>#<?= $activity->ticket_id ?></strong>
-                                - <?= htmlspecialchars($activity->action_details ?? $activity->action_type) ?>
+                                <i class="fas fa-ticket-alt text-primary me-2"></i>
+                                <strong>#<?= $activity->id ?></strong>
+                                - <?= htmlspecialchars(mb_substr($activity->title ?? '', 0, 40)) ?>
+                                <br>
+                                <small class="text-muted">Durum: <?= ucfirst($activity->status ?? '') ?></small>
                             </div>
-                            <small class="text-muted"><?= date('d.m H:i', strtotime($activity->created_at)) ?></small>
+                            <small class="text-muted"><?= isset($activity->updated_at) ? date('d.m H:i', strtotime($activity->updated_at)) : '-' ?></small>
                         </div>
                     </div>
                     <?php endforeach; ?>
@@ -254,12 +240,12 @@ ob_start();
                     <?php foreach ($announcements as $ann): ?>
                     <div class="list-group-item">
                         <h6 class="mb-1">
-                            <?php if ($ann->is_pinned): ?>
+                            <?php if (!empty($ann->is_pinned)): ?>
                             <i class="fas fa-thumbtack text-primary me-1"></i>
                             <?php endif; ?>
-                            <?= htmlspecialchars($ann->title) ?>
+                            <?= htmlspecialchars($ann->title ?? '') ?>
                         </h6>
-                        <small class="text-muted"><?= date('d.m.Y', strtotime($ann->created_at)) ?></small>
+                        <small class="text-muted"><?= isset($ann->created_at) ? date('d.m.Y', strtotime($ann->created_at)) : '-' ?></small>
                     </div>
                     <?php endforeach; ?>
                 </div>
@@ -298,5 +284,5 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <?php 
 $content = ob_get_clean();
-require __DIR__ . '/../../layouts/app.php';
+require __DIR__ . '/../layouts/app.php';
 ?>

@@ -11,6 +11,9 @@ class Session {
         if (self::$started) return;
         
         if (session_status() === PHP_SESSION_NONE) {
+            // Session süresini tarayıcı kapanınca sona erecek şekilde ayarla
+            ini_set('session.cookie_lifetime', '0');
+            ini_set('session.gc_maxlifetime', '1800'); // 30 dakika
             session_start();
         }
         self::$started = true;
@@ -38,8 +41,14 @@ class Session {
     
     public static function destroy(): void {
         self::start();
-        session_destroy();
         $_SESSION = [];
+        
+        // Cookie'yi sil
+        if (isset($_COOKIE[session_name()])) {
+            setcookie(session_name(), '', time() - 3600, '/');
+        }
+        
+        session_destroy();
         self::$started = false;
     }
     

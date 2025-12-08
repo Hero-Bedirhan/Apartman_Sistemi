@@ -25,7 +25,7 @@ ob_start();
                             <option value="">Tümü</option>
                             <?php foreach ($blocks ?? [] as $block): ?>
                             <option value="<?= $block->id ?>" <?= ($filters['block_id'] ?? '') == $block->id ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($block->block_name) ?>
+                                <?= htmlspecialchars($block->name ?? 'N/A') ?>
                             </option>
                             <?php endforeach; ?>
                         </select>

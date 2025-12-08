@@ -10,15 +10,19 @@ class Announcement extends Model {
     protected static string $table = 'announcements';
     
     protected array $fillable = [
-        'user_id', 'title', 'content', 'type', 'target_blocks', 
-        'is_active', 'publish_at', 'expire_at'
+        'user_id', 'category_id', 'title', 'content', 'priority', 'status',
+        'publish_date', 'expire_date', 'attachment'
     ];
     
-    // Tip sabitleri
-    const TYPE_INFO = 'info';
-    const TYPE_WARNING = 'warning';
-    const TYPE_URGENT = 'urgent';
-    const TYPE_MAINTENANCE = 'maintenance';
+    // Öncelik sabitleri (priority)
+    const PRIORITY_DUSUK = 'düşük';
+    const PRIORITY_NORMAL = 'normal';
+    const PRIORITY_YUKSEK = 'yüksek';
+    
+    // Durum sabitleri (status)
+    const STATUS_TASLAK = 'taslak';
+    const STATUS_YAYINDA = 'yayında';
+    const STATUS_ARSIV = 'arşiv';
     
     /**
      * Duyuru oluşturan kullanıcı
@@ -29,29 +33,27 @@ class Announcement extends Model {
     }
     
     /**
-     * Tip adını Türkçe getir
+     * Öncelik adını Türkçe getir
      */
-    public function getTypeName(): string {
-        $types = [
-            self::TYPE_INFO => 'Bilgi',
-            self::TYPE_WARNING => 'Uyarı',
-            self::TYPE_URGENT => 'Acil',
-            self::TYPE_MAINTENANCE => 'Bakım'
+    public function getPriorityName(): string {
+        $priorities = [
+            self::PRIORITY_DUSUK => 'Düşük',
+            self::PRIORITY_NORMAL => 'Normal',
+            self::PRIORITY_YUKSEK => 'Yüksek'
         ];
-        return $types[$this->type] ?? 'Bilinmiyor';
+        return $priorities[$this->priority] ?? 'Bilinmiyor';
     }
     
     /**
-     * Tip badge rengi
+     * Öncelik badge rengi
      */
-    public function getTypeBadgeClass(): string {
+    public function getPriorityBadgeClass(): string {
         $classes = [
-            self::TYPE_INFO => 'bg-info',
-            self::TYPE_WARNING => 'bg-warning',
-            self::TYPE_URGENT => 'bg-danger',
-            self::TYPE_MAINTENANCE => 'bg-secondary'
+            self::PRIORITY_DUSUK => 'bg-secondary',
+            self::PRIORITY_NORMAL => 'bg-info',
+            self::PRIORITY_YUKSEK => 'bg-danger'
         ];
-        return $classes[$this->type] ?? 'bg-secondary';
+        return $classes[$this->priority] ?? 'bg-secondary';
     }
     
     /**
@@ -60,21 +62,16 @@ class Announcement extends Model {
     public static function getActiveAnnouncements(?int $blockId = null): array {
         $now = date('Y-m-d H:i:s');
         
-        $sql = "SELECT a.*, u.full_name as author_name
+        $sql = "SELECT a.*, u.name as author_name
                 FROM announcements a
                 JOIN users u ON a.user_id = u.id
-                WHERE a.is_active = 1 
-                  AND (a.publish_at IS NULL OR a.publish_at <= ?)
-                  AND (a.expire_at IS NULL OR a.expire_at >= ?)";
+                WHERE a.status = 'yayında' 
+                  AND (a.publish_date IS NULL OR a.publish_date <= ?)
+                  AND (a.expire_date IS NULL OR a.expire_date >= ?)";
         
         $params = [$now, $now];
         
-        if ($blockId) {
-            $sql .= " AND (a.target_blocks IS NULL OR JSON_CONTAINS(a.target_blocks, ?))";
-            $params[] = json_encode((string)$blockId);
-        }
-        
-        $sql .= " ORDER BY a.type = 'urgent' DESC, a.publish_at DESC";
+        $sql .= " ORDER BY a.priority = 'yüksek' DESC, a.publish_date DESC";
         
         return self::rawQuery($sql, $params);
     }
@@ -83,10 +80,10 @@ class Announcement extends Model {
      * Son X duyuruyu getir
      */
     public static function getLatest(int $limit = 5): array {
-        $sql = "SELECT a.*, u.full_name as author_name
+        $sql = "SELECT a.*, u.name as author_name
                 FROM announcements a
                 JOIN users u ON a.user_id = u.id
-                WHERE a.is_active = 1
+                WHERE a.status = 'yayında'
                 ORDER BY a.created_at DESC
                 LIMIT ?";
         
